@@ -1,4 +1,4 @@
-const C='dokfoto-v4';
+const C='dokfoto-v5';
 const F=['./', 'index.html', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install',e=>{
@@ -16,7 +16,6 @@ self.addEventListener('activate',e=>{
 
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
-  
   e.respondWith(
     fetch(e.request).then(r=>{
       if(r.ok || r.type === 'opaque'){
