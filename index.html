@@ -145,8 +145,7 @@ const I={
   trash:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>`,
   folder:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>`,
   more:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>`,
-  select:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
-  cloud:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 12v6M9 15l3-3 3 3"/></svg>`
+  select:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`
 };
 
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -156,11 +155,6 @@ let db,P=[],PH=[],S={
   pid:null, tab:'gal', by:'date', view:'list', cm:new Date(),
   flt:null, msg:'', selMode:false, selected:new Set()
 },URLS={}, leafletMap=null;
-
-/* ---------- Pengaturan Cloudflare R2 ---------- */
-// Ganti URL di bawah ini dengan URL Worker Cloudflare kamu nanti
-const R2_WORKER_URL = localStorage.getItem('r2_worker_url') || ''; 
-const R2_AUTH_TOKEN = localStorage.getItem('r2_auth_token') || '';
 
 /* ---------- Database ---------- */
 function open(){
@@ -335,34 +329,10 @@ function gps(){
 // PERBAIKAN KUALITAS FOTO: Resolusi max 2560px, Kualitas 90%
 async function shrink(file){
   const b=await createImageBitmap(file,{imageOrientation:'from-image'});
-  // Dinaikkan dari 1600 ke 2560 agar resolusi tinggi
-  const k=Math.min(1,2560/Math.max(b.width,b.height));
+  const k=Math.min(1,2560/Math.max(b.width,b.height)); // Maksimal 2560px
   const cv=document.createElement('canvas'); cv.width=b.width*k; cv.height=b.height*k;
   cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);
-  // Kualitas dinaikkan dari 0.82 ke 0.90
-  return new Promise(r=>cv.toBlob(r,'image/jpeg',0.90));
-}
-
-// Fungsi Backup ke Cloudflare R2
-async function backupToR2(f) {
-  if (!R2_WORKER_URL || !R2_AUTH_TOKEN) return; // Skip jika belum diatur
-  const formData = new FormData();
-  formData.append('id', f.id);
-  formData.append('pid', f.pid);
-  formData.append('date', f.date);
-  formData.append('job', f.job);
-  formData.append('lat', f.lat || '');
-  formData.append('lng', f.lng || '');
-  formData.append('file', f.blob, f.id + '.jpg');
-
-  try {
-    const res = await fetch(R2_WORKER_URL, {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + R2_AUTH_TOKEN },
-      body: formData
-    });
-    if (res.ok) console.log('Backup R2 sukses:', f.id);
-  } catch(e) { console.log('Gagal backup (offline), akan dicoba nanti.'); }
+  return new Promise(r=>cv.toBlob(r,'image/jpeg',0.90)); // Kualitas 90%
 }
 
 async function addF(inp, source){
@@ -392,10 +362,6 @@ async function addF(inp, source){
 
       const r={ id:uid(), pid:S.pid, date:d, job:uj?uj.value:'', lat, lng, ts:Date.now()+n, blob:await shrink(f) };
       PH.push(r); await put('f',r);
-      
-      // Panggil fungsi backup ke R2 secara background
-      backupToR2(r);
-
     }
   }catch(e){ S.msg='Gagal memproses. Memori penuh?'; render(); return; }
   S.msg=`✓ ${fs.length} foto tersimpan`; render();
@@ -511,7 +477,7 @@ function map(c){
   }, 50);
 }
 
-/* ---------- Export & Cloud Sync ---------- */
+/* ---------- Export ---------- */
 function ex(c){
   const p=proj();
   c.innerHTML=`
@@ -527,27 +493,7 @@ function ex(c){
       <button class="btn primary" onclick="doZip()">Buat File ZIP</button>
       <p style="text-align:center;font-size:13px;color:var(--muted);margin-top:10px" id="xs">${pf().length} foto siap diexport.</p>
     </div>
-
-    <h2 style="font-size:18px;font-weight:700;margin:30px 20px 16px">Cloud Sync (Backup)</h2>
-    <div class="card stack">
-      <p style="font-size:13px;color:var(--muted);margin-bottom:8px">Hubungkan aplikasi ke Cloudflare R2 agar foto otomatis ter-backup dan tidak hilang meski HP di-reset.</p>
-      <label class="field-label">Worker URL</label>
-      <input type="text" id="r2_url" value="${R2_WORKER_URL}" placeholder="https://api.domainmu.com">
-      <label class="field-label">Secret Token</label>
-      <input type="password" id="r2_token" value="${R2_AUTH_TOKEN}" placeholder="Rahasia">
-      <button class="btn" onclick="saveR2()">Simpan Konfigurasi</button>
-      <p id="r2_status" style="font-size:12px;text-align:center;color:var(--accent)">${R2_WORKER_URL ? '✓ Cloud Sync Aktif' : 'Belum dikonfigurasi'}</p>
-    </div>
   `;
-}
-
-function saveR2(){
-  const u = $('#r2_url').value.trim();
-  const t = $('#r2_token').value.trim();
-  localStorage.setItem('r2_worker_url', u);
-  localStorage.setItem('r2_auth_token', t);
-  alert('Pengaturan Cloud Sync disimpan. Aplikasi akan me-reload halaman.');
-  location.reload();
 }
 
 // ZIP Engine
