@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<title>Dokumentasi Foto</title>
+<style>
+:root{
+  --bg:#F2F2F7; --card:#FFFFFF; --text:#1C1C1E; --muted:#8E8E93;
+  --line:rgba(0,0,0,0.05); --accent:#007AFF; --accent-bg:#E5F1FF;
+  --danger:#FF3B30; --danger-bg:#FFEBEA; --nav-bg:rgba(255,255,255,0.85);
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
+  max-width:560px; margin:0 auto; min-height:100vh;
+  padding-bottom:calc(120px + env(safe-area-inset-bottom));
+  -webkit-font-smoothing:antialiased;
+}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer}
+h1,h2,p{margin:0}
+
+/* Header & Layout */
+.appbar{display:flex;align-items:center;gap:12px;padding:calc(20px + env(safe-area-inset-top)) 20px 12px}
+.title-wrap{flex:1;min-width:0}
+.title-wrap h1{font-size:32px;line-height:1.1;letter-spacing:-.04em;font-weight:750}
+.title-wrap p{font-size:13px;color:var(--muted);margin-top:4px;font-weight:500}
+.icon-btn{width:42px;height:42px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,0.05);color:var(--text)}
+.icon-btn svg{width:20px;height:20px}
+
+.card{background:var(--card);border-radius:20px;padding:16px;margin:0 20px 12px;box-shadow:0 4px 20px rgba(0,0,0,0.03)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.field-label{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px;display:block}
+input,select{width:100%;background:#F2F2F7;border:1px solid transparent;border-radius:12px;padding:12px 14px;color:var(--text);outline:none;font-weight:500}
+input:focus,select:focus{background:#FFF;border-color:var(--accent)}
+
+/* Buttons */
+.btn{background:var(--bg);color:var(--text);border-radius:14px;padding:14px 16px;font-weight:650;width:100%;transition:transform .15s ease,opacity .2s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);color:#FFF}
+.btn.danger{background:var(--danger-bg);color:var(--danger)}
+
+/* Home Project */
+.project-card{display:flex;align-items:center;gap:16px;background:var(--card);border-radius:20px;padding:16px;margin:0 20px 12px;box-shadow:0 4px 20px rgba(0,0,0,0.03);text-align:left;width:calc(100% - 40px);position:relative}
+.project-thumb{width:52px;height:52px;border-radius:16px;background:var(--accent-bg);display:grid;place-items:center;color:var(--accent);flex:0 0 auto}
+.project-thumb svg{width:26px;height:26px}
+.project-meta{flex:1;min-width:0}
+.project-meta b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+.project-meta span{display:block;font-size:13px;color:var(--muted)}
+.more-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--muted)}
+
+/* Gallery */
+.segmented{display:flex;background:var(--bg);border-radius:14px;padding:4px;margin:0 20px 16px}
+.segmented button{flex:1;padding:10px 8px;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.segmented button.on{background:var(--card);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,0.05)}
+.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 20px}
+.photo{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#E5E5EA}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.photo.sel-mode img{opacity:0.9}
+.photo .check{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid #FFF;background:rgba(0,0,0,0.3);display:grid;place-items:center;z-index:2}
+.photo.selected .check{background:var(--accent);border-color:var(--accent)}
+.photo.selected .check::after{content:'✓';color:#FFF;font-size:12px;font-weight:bold}
+.photo.selected img{opacity:0.7}
+
+/* Map */
+#map-container{height:calc(100vh - 250px);min-height:350px;margin:0 20px;border-radius:20px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.08);background:#E5E5EA;z-index:1}
+.leaflet-popup-content-wrapper{border-radius:16px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,0.15)}
+.leaflet-popup-content{margin:8px;font-family:inherit;text-align:center}
+.popup-img{width:120px;height:120px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:block}
+.popup-meta{font-size:11px;color:var(--muted);margin-bottom:4px}
+.popup-title{font-size:13px;font-weight:700;color:var(--text)}
+
+/* Nav & Modals */
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:6px;padding:8px;background:var(--nav-bg);border:1px solid var(--line);border-radius:999px;backdrop-filter:blur(20px);box-shadow:0 10px 40px rgba(0,0,0,0.1);z-index:8}
+.nav button{width:60px;height:48px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:10px;font-weight:600}
+.nav button.on{background:var(--accent-bg);color:var(--accent)}
+.nav button.fab{background:var(--accent);color:#FFF;width:52px;height:52px;margin:-2px 4px;border-radius:50%;box-shadow:0 4px 15px rgba(0,122,255,0.4)}
+.nav svg{width:22px;height:22px}
+
+.viewer{position:fixed;inset:0;background:#000;z-index:20;display:none;flex-direction:column}
+.viewer-bar{display:flex;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 16px 16px;background:linear-gradient(180deg,rgba(0,0,0,0.8),transparent);color:#FFF;position:absolute;top:0;left:0;right:0;z-index:2}
+.viewer-bar b{display:block;font-size:16px}
+.viewer-bar span{display:block;color:#CCC;font-size:12px}
+.viewer img{width:100%;height:100%;object-fit:contain}
+
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:30;display:none;align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(4px)}
+.modal{background:var(--card);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px;transform:translateY(100%);transition:transform .3s cubic-bezier(0.2,0.8,0.2,1)}
+.modal-bg.show{display:flex}
+.modal-bg.show .modal{transform:translateY(0)}
+.modal-title{font-size:18px;font-weight:700;margin-bottom:16px;text-align:center}
+
+.float-actions{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;gap:10px;z-index:15;width:calc(100% - 40px);max-width:520px}
+.float-actions.show{display:flex}
+.warn{display:none;background:var(--danger);color:#FFF;padding:12px 16px;font-size:13px;text-align:center;font-weight:600}
+</style>
+</head>
+<body>
+<div id="warn" class="warn"></div>
+<main id="app"></main>
+<div id="vw" class="viewer"></div>
+<div id="modal-bg" class="modal-bg" onclick="closeModal(event)">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/exifr/dist/full.umd.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const I={
+  back:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>`,
+  plus:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  camera:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3l-1.5-2Z"/><circle cx="12" cy="13" r="3.5"/></svg>`,
+  image:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>`,
+  grid:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>`,
+  calendar:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>`,
+  map:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>`,
+  download:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>`,
+  close:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  trash:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>`,
+  folder:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>`,
+  more:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>`,
+  select:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`
+};
+
+const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+
+let db,P=[],PH=[],S={
+  pid:null, tab:'gal', by:'date', view:'list', cm:new Date(),
+  flt:null, msg:'', selMode:false, selected:new Set()
+},URLS={}, leafletMap=null;
+
+/* ---------- Database ---------- */
+function open(){
+  return new Promise((ok,no)=>{
+    const r=indexedDB.open('dokfoto',1);
+    r.onupgradeneeded=()=>{
+      r.result.createObjectStore('p',{keyPath:'id'});
+      r.result.createObjectStore('f',{keyPath:'id'});
+    };
+    r.onsuccess=()=>{db=r.result;ok()};
+    r.onerror=no;
+  });
+}
+const tx=(st,m,fn)=>new Promise((ok,no)=>{
+  const t=db.transaction(st,m),o=fn(t.objectStore(st));
+  t.oncomplete=()=>ok(o&&o.result);
+  t.onerror=no;
+});
+const all=st=>tx(st,'readonly',s=>s.getAll());
+const put=(st,v)=>tx(st,'readwrite',s=>s.put(v));
+const del=(st,k)=>tx(st,'readwrite',s=>s.delete(k));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const proj=()=>P.find(p=>p.id===S.pid);
+const pf=()=>PH.filter(f=>f.pid===S.pid);
+const url=f=>URLS[f.id]||(URLS[f.id]=URL.createObjectURL(f.blob));
+const iso=d=>{
+  if(!(d instanceof Date)) d = new Date(d);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+};
+
+function lbl(k){
+  const d=new Date(k+'T00:00');
+  const t=iso(new Date());
+  const y=iso(new Date(Date.now()-864e5));
+  return (k===t?'Hari ini · ':k===y?'Kemarin · ':HARI[d.getDay()]+' · ')+d.getDate()+' '+BLN[d.getMonth()].slice(0,3)+' '+d.getFullYear();
+}
+function empty(icon,title,text){
+  return `<div class="empty"><div class="empty-icon">${icon}</div><b>${title}</b><p>${text}</p></div>`;
+}
+
+/* ---------- EXIF Parser ---------- */
+async function getExifData(file) {
+  try {
+    const output = await exifr.parse(file, ['DateTimeOriginal', 'latitude', 'longitude']);
+    if (!output) return { date: null, lat: null, lng: null };
+    
+    let d = null;
+    if (output.DateTimeOriginal) d = iso(output.DateTimeOriginal);
+    
+    return { 
+      date: d, 
+      lat: output.latitude || null, 
+      lng: output.longitude || null 
+    };
+  } catch (err) {
+    console.warn("EXIF gagal dibaca:", err);
+    return { date: null, lat: null, lng: null };
+  }
+}
+
+/* ---------- Render Utama ---------- */
+function render(){
+  const a=$('#app');
+  if(!S.pid){ home(a); return }
+  const p=proj();
+  
+  let actions='';
+  if(S.tab==='gal'){
+    actions=`<button class="icon-btn" onclick="toggleSelect()" style="${S.selMode?'background:var(--accent-bg);color:var(--accent)':''}">${S.selMode?I.close:I.select}</button>
+             <button class="icon-btn" onclick="S.view=S.view==='list'?'cal':'list';S.selMode=false;S.selected.clear();render()">${S.view==='list'?I.calendar:I.grid}</button>`;
+  }
+
+  a.innerHTML=`
+    <header class="appbar">
+      <button class="icon-btn" onclick="S.pid=null;S.selMode=false;S.selected.clear();render()">${I.back}</button>
+      <div class="title-wrap">
+        <h1>${S.tab==='up'?'Upload':S.tab==='gal'?'Galeri':S.tab==='map'?'Peta':'Export'}</h1>
+        <p>${E(p.name)}</p>
+      </div>
+      <div class="row">${actions}</div>
+    </header>
+    <div id="c"></div>
+    ${S.selMode ? '' : `
+    <nav class="nav">
+      <button class="${S.tab==='gal'?'on':''}" onclick="S.tab='gal';render()">${I.grid}<span>Galeri</span></button>
+      <button class="${S.tab==='map'?'on':''}" onclick="S.tab='map';render()">${I.map}<span>Peta</span></button>
+      <button class="fab" onclick="S.tab='up';render()">${I.plus}</button>
+      <button class="${S.tab==='ex'?'on':''}" onclick="S.tab='ex';render()">${I.download}<span>Export</span></button>
+    </nav>
+    `}
+    <div class="float-actions ${S.selMode?'show':''}" style="padding:0 20px">
+      <button class="btn primary" onclick="deleteSelected()" style="background:var(--danger);box-shadow:0 4px 15px rgba(255,59,48,0.4)">Hapus ${S.selected.size} Foto</button>
+    </div>
+  `;
+
+  if(S.tab==='up') up($('#c'));
+  if(S.tab==='gal') gal($('#c'));
+  if(S.tab==='map') map($('#c'));
+  if(S.tab==='ex') ex($('#c'));
+}
+
+/* ---------- Home & Modals ---------- */
+function home(a){
+  a.innerHTML=`
+    <header class="appbar">
+      <div class="title-wrap"><h1>Proyek</h1><p>Dokumentasi lapangan</p></div>
+      <button class="icon-btn" onclick="openModal('new')">${I.plus}</button>
+    </header>
+    ${P.map(p=>`
+      <div class="project-card" onclick="S.pid='${p.id}';S.tab='gal';render()">
+        <span class="project-thumb">${I.folder}</span>
+        <div class="project-meta">
+          <b>${E(p.name)}</b>
+          <span>${PH.filter(f=>f.pid===p.id).length} foto · ${p.jobs.length} jenis</span>
+        </div>
+        <button class="more-btn" onclick="event.stopPropagation();openModal('edit', '${p.id}')">${I.more}</button>
+      </div>
+    `).join('')}
+    ${!P.length?empty(I.folder,'Belum ada proyek','Ketuk tombol + di atas untuk membuat proyek baru.'):''}
+  `;
+}
+function openModal(type, id){
+  const bg=$('#modal-bg'), mc=$('#modal-content');
+  bg.classList.add('show');
+  if(type==='new'){
+    mc.innerHTML=`<div class="modal-title">Proyek Baru</div><div class="stack"><input id="np" placeholder="Nama proyek" autocomplete="off"><button class="btn primary" onclick="addP()">Buat Proyek</button><button class="btn" onclick="closeModal()">Batal</button></div>`;
+    setTimeout(()=>$('#np')?.focus(), 100);
+  } else if(type==='edit'){
+    const p = P.find(x=>x.id===id);
+    mc.innerHTML=`<div class="modal-title">Pengaturan Proyek</div><div class="stack"><input id="ep" value="${E(p.name)}" autocomplete="off"><button class="btn primary" onclick="saveP('${id}')">Simpan Perubahan</button><button class="btn danger" onclick="delP('${id}')">Hapus Proyek Ini</button><button class="btn" onclick="closeModal()">Batal</button></div>`;
+  }
+}
+function closeModal(e){ if(e && e.target.id !== 'modal-bg') return; $('#modal-bg').classList.remove('show'); }
+async function addP(){
+  const n=$('#np').value.trim(); if(!n)return;
+  const p={id:uid(),name:n,jobs:['Galian','Penyambungan pipa','Urugan']};
+  P.push(p); await put('p',p); closeModal(); S.pid=p.id; S.tab='gal'; render();
+}
+async function saveP(id){
+  const n=$('#ep').value.trim(); if(!n)return;
+  const p=P.find(x=>x.id===id); p.name=n; await put('p',p); closeModal(); render();
+}
+async function delP(id){
+  if(!confirm('Hapus proyek ini BESERTA SEMUA FOTONYA?'))return;
+  const pfs = PH.filter(f=>f.pid===id);
+  P = P.filter(x=>x.id!==id); PH = PH.filter(f=>f.pid!==id);
+  await tx('p','readwrite',s=>s.delete(id));
+  for(let f of pfs){ try{ await del('f',f.id); }catch(e){} }
+  closeModal(); render();
+}
+
+/* ---------- Upload ---------- */
+function up(c){
+  const p=proj();
+  c.innerHTML=`
+    <div class="card stack">
+      <p style="font-size:14px;color:var(--muted);margin-bottom:8px">Pilih foto dari Galeri. Tanggal & Titik Peta dibaca otomatis dari GPS foto.</p>
+      <button class="btn" onclick="$('#fg').click()" style="background:var(--accent-bg);color:var(--accent);padding:20px;display:flex;flex-direction:column;align-items:center;gap:10px">
+        ${I.image}<b>Pilih dari Galeri</b>
+      </button>
+    </div>
+    <div class="card stack">
+      <p style="font-size:14px;color:var(--muted);margin-bottom:8px">Kamera langsung.</p>
+      <button class="btn" onclick="$('#fc').click()" style="background:var(--bg);padding:20px;display:flex;flex-direction:column;align-items:center;gap:10px">
+        ${I.camera}<b>Ambil Foto</b>
+      </button>
+    </div>
+    <input type="file" id="fg" accept="image/*" multiple hidden onchange="addF(this, 'gallery')">
+    <input type="file" id="fc" accept="image/*" capture="environment" hidden onchange="addF(this, 'camera')">
+    <div class="card stack" style="margin-top:20px">
+      <label class="field-label">Kategori Pekerjaan</label>
+      <select id="uj">${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}</select>
+    </div>
+    <p style="text-align:center;margin-top:20px;font-weight:600;color:var(--accent)">${S.msg}</p>
+  `;
+}
+function gps(){
+  return new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(x=>r([x.coords.latitude,x.coords.longitude]),()=>r([null,null]),{timeout:5000,maximumAge:6e4}):r([null,null]));
+}
+async function shrink(file){
+  const b=await createImageBitmap(file,{imageOrientation:'from-image'});
+  const k=Math.min(1,1600/Math.max(b.width,b.height));
+  const cv=document.createElement('canvas'); cv.width=b.width*k; cv.height=b.height*k;
+  cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);
+  return new Promise(r=>cv.toBlob(r,'image/jpeg',.82));
+}
+async function addF(inp, source){
+  const fs=[...inp.files]; inp.value='';
+  if(!fs.length)return;
+  const uj=$('#uj'); let n=0;
+  try{
+    for(const f of fs){
+      S.msg=`Memproses ${++n}/${fs.length}…`; render();
+      
+      let d = iso(new Date());
+      let lat = null, lng = null;
+
+      if(source === 'gallery'){
+        const exif = await getExifData(f);
+        if(exif.date) d = exif.date;
+        else d = iso(new Date(f.lastModified || Date.now()));
+        lat = exif.lat; lng = exif.lng;
+      } else {
+        const [gLat, gLng] = await gps();
+        lat = gLat; lng = gLng;
+      }
+
+      // Validasi koordinat
+      if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
+        lat = null; lng = null;
+      }
+
+      const r={ id:uid(), pid:S.pid, date:d, job:uj?uj.value:'', lat, lng, ts:Date.now()+n, blob:await shrink(f) };
+      PH.push(r); await put('f',r);
+    }
+  }catch(e){ S.msg='Gagal memproses. Memori penuh?'; render(); return; }
+  S.msg=`✓ ${fs.length} foto tersimpan`; render();
+}
+
+/* ---------- Galeri ---------- */
+function toggleSelect(){ S.selMode = !S.selMode; S.selected.clear(); render(); }
+function togglePhoto(id){ S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); render(); }
+async function deleteSelected(){
+  if(!S.selected.size) return;
+  if(!confirm(`Hapus ${S.selected.size} foto?`)) return;
+  for(let id of S.selected){ PH = PH.filter(f => f.id !== id); try{ await del('f', id); }catch(e){} }
+  S.selMode = false; S.selected.clear(); render();
+}
+function gal(c){
+  const fs=pf(), by=S.by;
+  const list=S.flt?fs.filter(f=>f.date===S.flt):fs;
+  c.innerHTML=`
+    ${S.view==='list'?`<div class="segmented"><button class="${by==='date'?'on':''}" onclick="S.by='date';render()">Per tanggal</button><button class="${by==='job'?'on':''}" onclick="S.by='job';render()">Per jenis</button></div>`:''}
+    ${S.view==='cal'?cal(fs):''}
+    ${S.flt?`<div style="text-align:center;margin-bottom:16px"><button class="btn" onclick="S.flt=null;render()" style="width:auto;padding:8px 16px;font-size:13px">Tampilkan Semua</button></div>`:''}
+    ${(S.view==='list'||S.flt)?groups(list,by):''}
+    ${!fs.length?empty(I.image,'Belum ada foto','Ketuk tombol + di bawah untuk menambahkan.'):''}
+  `;
+}
+function groups(list,by){
+  const g={};
+  list.forEach(f=>{ const k=by==='date'?f.date:(f.job||'Tanpa jenis'); (g[k]=g[k]||[]).push(f); });
+  return Object.keys(g).sort((a,b)=>by==='date'?b.localeCompare(a):a.localeCompare(b)).map(k=>`
+    <h2 style="font-size:18px;font-weight:700;margin:20px 20px 10px">${by==='date'?lbl(k):E(k)}</h2>
+    <div class="photo-grid">
+      ${g[k].sort((a,b)=>a.ts-b.ts).map(f=>`<button class="photo ${S.selMode?'sel-mode':''} ${S.selected.has(f.id)?'selected':''}" onclick="${S.selMode ? `togglePhoto('${f.id}')` : `view('${f.id}')`}"><img src="${url(f)}" loading="lazy">${S.selMode?`<div class="check"></div>`:''}</button>`).join('')}
+    </div>`).join('');
+}
+function cal(fs){
+  const m=S.cm,y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1).getDay(),n=new Date(y,mo+1,0).getDate();
+  let h=`<div class="calendar-head" style="display:flex;justify-content:space-between;align-items:center;margin:10px 20px 16px"><button class="icon-btn" onclick="S.cm=new Date(${y},${mo-1},1);render()">${I.back}</button><h2 style="font-size:22px;font-weight:700">${BLN[mo]} ${y}</h2><button class="icon-btn" onclick="S.cm=new Date(${y},${mo+1},1);render()" style="transform:rotate(180deg)">${I.back}</button></div><div class="calendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 20px">${HARI.map(x=>`<div style="text-align:center;font-size:11px;color:var(--muted);font-weight:600">${x.slice(0,3)}</div>`).join('')}${'<div></div>'.repeat(first)}`;
+  for(let d=1;d<=n;d++){
+    const k=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'), photos=fs.filter(x=>x.date===k);
+    h+=`<button onclick="${photos.length?`S.flt='${k}';S.view='list';render()`:''}" style="aspect-ratio:1;border-radius:50%;background:${photos.length?'var(--accent-bg)':'transparent'};color:${photos.length?'var(--accent)':'var(--text)'};font-weight:600;display:flex;align-items:center;justify-content:center;position:relative;${k===iso(new Date())?'border:2px solid var(--accent)':''}">${photos.length?`<img src="${url(photos[0])}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;opacity:0.8">`:''}<span style="position:relative;z-index:1;text-shadow:0 1px 3px rgba(255,255,255,0.8)">${d}</span></button>`;
+  }
+  return h+'</div>';
+}
+function view(id){
+  if(S.selMode) return;
+  const f=PH.find(x=>x.id===id); if(!f)return;
+  const v=$('#vw'); v.style.display='flex';
+  v.innerHTML=`<div class="viewer-bar"><div style="flex:1"><b>${E(f.job||'Foto')}</b><span>${lbl(f.date)}</span></div><button class="icon-btn" onclick="delSingle('${id}')" style="background:rgba(255,255,255,0.2);color:#FFF">${I.trash}</button><button class="icon-btn" onclick="$('#vw').style.display='none'" style="background:rgba(255,255,255,0.2);color:#FFF">${I.close}</button></div><img src="${url(f)}">`;
+}
+async function delSingle(id){
+  if(!confirm('Hapus foto ini?'))return;
+  PH=PH.filter(f=>f.id!==id); try{await del('f',id)}catch(e){}
+  $('#vw').style.display='none'; render();
+}
+
+/* ---------- PETA SATELIT (LEAFLET) ---------- */
+function map(c){
+  const fs=pf().filter(f=>f.lat!=null && f.lng!=null);
+  const no=pf().length-fs.length;
+  
+  if(!fs.length){
+    c.innerHTML=`<h2 class="section-title" style="margin:20px;font-size:20px">Peta</h2>${empty(I.map,'Lokasi tidak ditemukan','Foto yang memiliki data GPS di metadatanya akan muncul di sini. Pastikan kamu mengunggah ulang foto lama karena sistem sebelumnya menghapus metadata.')}`;
+    return;
+  }
+
+  c.innerHTML=`
+    <h2 style="margin:0 20px 16px;font-size:18px;font-weight:700">Peta Sebaran Foto</h2>
+    <div id="map-container"></div>
+    <p style="text-align:center;color:var(--muted);font-size:13px;margin:16px 20px">
+      Menampilkan ${fs.length} foto berlokasi.${no?`<br>${no} foto tidak memiliki data GPS.`:''}
+    </p>
+  `;
+
+  setTimeout(() => {
+    if(leafletMap) { leafletMap.remove(); leafletMap = null; }
+    
+    const center = [fs[0].lat, fs[0].lng];
+    leafletMap = L.map('map-container', { zoomControl: false }).setView(center, 15);
+    
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 19
+    }).addTo(leafletMap);
+
+    L.control.zoom({ position: 'bottomright' }).addTo(leafletMap);
+
+    const customIcon = L.divIcon({
+      className: 'custom-div-icon',
+      html: `<div style='background-color:#007AFF;width:16px;height:16px;border-radius:50%;border:3px solid #FFF;box-shadow:0 2px 6px rgba(0,0,0,0.4)'></div>`,
+      iconSize: [20, 20],
+      iconAnchor: [10, 10]
+    });
+
+    const bounds = L.latLngBounds();
+    
+    fs.forEach(f => {
+      const pos = [f.lat, f.lng];
+      bounds.extend(pos);
+      
+      const marker = L.marker(pos, { icon: customIcon }).addTo(leafletMap);
+      
+      const popupContent = `
+        <img src="${url(f)}" class="popup-img" onclick="view('${f.id}')" style="cursor:pointer">
+        <div class="popup-title">${E(f.job || 'Foto')}</div>
+        <div class="popup-meta">${lbl(f.date)}</div>
+      `;
+      
+      marker.bindPopup(popupContent, { minWidth: 140 });
+    });
+
+    if(fs.length > 1) leafletMap.fitBounds(bounds, { padding: [30, 30] });
+    setTimeout(() => leafletMap.invalidateSize(), 200);
+  }, 50);
+}
+
+/* ---------- Export ---------- */
+function ex(c){
+  const p=proj();
+  c.innerHTML=`
+    <div class="segmented" style="flex-direction:column">
+      ${[['job','Folder Jenis Pekerjaan'],['date','Folder Tanggal'],['job-date','Jenis › Tanggal']].map(([k,t])=>`<button class="${S.exp===k?'on':''}" onclick="S.exp='${k}';render()" style="text-align:left;padding:14px">${t}</button>`).join('')}
+    </div>
+    <div class="card stack">
+      <label class="field-label">Filter Jenis (Opsional)</label>
+      <select id="xj"><option value="">Semua jenis</option>${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}</select>
+    </div>
+    <div class="card stack">
+      <button class="btn primary" onclick="doZip()">Buat File ZIP</button>
+      <p style="text-align:center;font-size:13px;color:var(--muted);margin-top:10px" id="xs">${pf().length} foto siap diexport.</p>
+    </div>
+  `;
+}
+const T=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=u=>{let c=~0;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return ~c>>>0};
+async function zip(files){
+  const en=new TextEncoder(),out=[],cd=[];let off=0;
+  for(const f of files){
+    const nm=en.encode(f.name),d=new Uint8Array(await f.blob.arrayBuffer()),c=crc(d),h=new DataView(new ArrayBuffer(30));
+    [[0,0x04034b50,4],[4,20,2],[6,0x800,2],[8,0,2],[10,0,2],[12,0x21,2],[14,c,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,s])=>s==4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    out.push(h.buffer,nm,d);
+    const e=new DataView(new ArrayBuffer(46));
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x800,2],[10,0,2],[12,0,2],[14,0x21,2],[16,c,4],[20,d.length,4],[24,d.length,4],[28,nm.length,2],[42,off,4]].forEach(([o,v,s])=>s==4?e.setUint32(o,v,true):e.setUint16(o,v,true));
+    cd.push(e.buffer,nm);off+=30+nm.length+d.length;
+  }
+  const cs=cd.reduce((a,b)=>a+b.byteLength,0),z=new DataView(new ArrayBuffer(22));
+  z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+  return new Blob([...out,...cd,z.buffer],{type:'application/zip'});
+}
+async function doZip(){
+  const j=$('#xj').value,xs=$('#xs');
+  let fs=pf().filter(f=>(!j||f.job===j));
+  if(!fs.length){ xs.textContent='Tidak ada foto.'; return; }
+  const cn={}, cl=s=>(s||'Tanpa jenis').replace(/[\\/:*?"<>|]/g,'_');
+  const files=fs.sort((a,b)=>a.ts-b.ts).map(f=>{
+    const jb=cl(f.job), dir=S.exp==='job'?jb:S.exp==='date'?f.date:jb+'/'+f.date;
+    cn[dir]=(cn[dir]||0)+1;
+    return{name:dir+'/'+(S.exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',blob:f.blob};
+  });
+  xs.textContent='Menyusun ZIP...';
+  const nm=cl(proj().name)+'_'+iso(new Date())+'.zip', b=await zip(files);
+  const file=new File([b],nm,{type:'application/zip'});
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); xs.textContent='✓ Pilih "Simpan ke File".'; return; } }catch(e){ if(e.name==='AbortError')return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nm; a.click();
+  xs.textContent=`✓ ${files.length} foto (${(b.size/1048576).toFixed(1)} MB)`;
+}
+
+/* ---------- Init ---------- */
+(async()=>{
+  try{
+    await open(); P=await all('p'); PH=await all('f');
+    if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
+  }catch(e){ db=null; const w=$('#warn'); w.style.display='block'; w.textContent='Penyimpanan HP gagal dimuat. Gunakan Safari.'; }
+  render();
+})();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
