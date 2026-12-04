@@ -55,6 +55,8 @@ h1,h2,p{margin:0}
 .field-label{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px;display:block}
 input,select{width:100%;background:rgba(0,0,0,0.2);border:1px solid var(--glass-border);border-radius:14px;padding:14px 16px;color:var(--text);outline:none;font-weight:500;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 input:focus,select:focus{background:rgba(0,0,0,0.4);border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+input[type=date]{-webkit-appearance:none;display:block;width:100%;min-height:46px;line-height:normal}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 
 /* Buttons */
 .btn{background:var(--glass-bg);border:1px solid var(--glass-border);box-shadow:0 4px 12px rgba(0,0,0,0.15), var(--glass-highlight);color:var(--text);border-radius:16px;padding:14px 16px;font-weight:650;width:100%;transition:transform .15s ease,background .2s;backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
@@ -477,7 +479,7 @@ function map(c){
   }, 50);
 }
 
-/* ---------- Export ---------- */
+/* ---------- Export (Dengan Filter Tanggal) ---------- */
 function ex(c){
   const p=proj();
   c.innerHTML=`
@@ -485,10 +487,19 @@ function ex(c){
     <div class="segmented" style="flex-direction:column">
       ${[['job','Folder Jenis Pekerjaan'],['date','Folder Tanggal'],['job-date','Jenis › Tanggal']].map(([k,t])=>`<button class="${S.exp===k?'on':''}" onclick="S.exp='${k}';render()" style="text-align:left;padding:14px">${t}</button>`).join('')}
     </div>
+    
     <div class="card stack">
       <label class="field-label">Filter Jenis (Opsional)</label>
       <select id="xj"><option value="">Semua jenis</option>${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}</select>
+      
+      <label class="field-label" style="margin-top:8px">Rentang Tanggal (Opsional)</label>
+      <div style="display:flex;gap:10px">
+        <input type="date" id="xd1" style="flex:1">
+        <input type="date" id="xd2" style="flex:1">
+      </div>
+      <p style="font-size:11px;color:var(--muted)">Kosongkan jika ingin mengekspor semua tanggal.</p>
     </div>
+
     <div class="card stack">
       <button class="btn primary" onclick="doZip()">Buat File ZIP</button>
       <p style="text-align:center;font-size:13px;color:var(--muted);margin-top:10px" id="xs">${pf().length} foto siap diexport.</p>
@@ -496,9 +507,9 @@ function ex(c){
   `;
 }
 
-// ZIP Engine
 const T=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const crc=u=>{let c=~0;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return ~c>>>0};
+
 async function zip(files){
   const en=new TextEncoder(),out=[],cd=[];let off=0;
   for(const f of files){
@@ -513,22 +524,66 @@ async function zip(files){
   z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
   return new Blob([...out,...cd,z.buffer],{type:'application/zip'});
 }
+
 async function doZip(){
-  const j=$('#xj').value,xs=$('#xs');
-  let fs=pf().filter(f=>(!j||f.job===j));
-  if(!fs.length){ xs.textContent='Tidak ada foto.'; return; }
-  const cn={}, cl=s=>(s||'Tanpa jenis').replace(/[\\/:*?"<>|]/g,'_');
-  const files=fs.sort((a,b)=>a.ts-b.ts).map(f=>{
-    const jb=cl(f.job), dir=S.exp==='job'?jb:S.exp==='date'?f.date:jb+'/'+f.date;
-    cn[dir]=(cn[dir]||0)+1;
-    return{name:dir+'/'+(S.exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',blob:f.blob};
+  const j=$('#xj').value;
+  const d1=$('#xd1').value;
+  const d2=$('#xd2').value;
+  const xs=$('#xs');
+  
+  let fs=pf().filter(f=>{
+    let matchJ = !j || f.job === j;
+    let matchD = true;
+    if(d1 && d2) matchD = f.date >= d1 && f.date <= d2;
+    else if(d1) matchD = f.date >= d1;
+    else if(d2) matchD = f.date <= d2;
+    return matchJ && matchD;
   });
-  xs.textContent='Menyusun ZIP...';
-  const nm=cl(proj().name)+'_'+iso(new Date())+'.zip', b=await zip(files);
-  const file=new File([b],nm,{type:'application/zip'});
-  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); xs.textContent='✓ Pilih "Simpan ke File".'; return; } }catch(e){ if(e.name==='AbortError')return; }
-  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nm; a.click();
-  xs.textContent=`✓ ${files.length} foto (${(b.size/1048576).toFixed(1)} MB)`;
+  
+  if(!fs.length){ xs.textContent='Tidak ada foto yang cocok dengan filter.'; return; }
+  
+  const cl=s=>(s||'Tanpa jenis').replace(/[\\/:*?"<>|]/g,'_');
+  const projName = cl(proj().name);
+  const dateStr = iso(new Date());
+  
+  const CHUNK_SIZE = 50;
+  let totalSaved = 0;
+
+  for(let i=0; i<fs.length; i+=CHUNK_SIZE){
+    const chunk = fs.slice(i, i+CHUNK_SIZE);
+    xs.textContent = `Memproses ZIP bagian ${Math.floor(i/CHUNK_SIZE)+1}... (${totalSaved}/${fs.length} foto)`;
+    
+    const cn={};
+    const files = chunk.sort((a,b)=>a.ts-b.ts).map(f=>{
+      const jb=cl(f.job), dir=S.exp==='job'?jb:S.exp==='date'?f.date:jb+'/'+f.date;
+      cn[dir]=(cn[dir]||0)+1;
+      return{name:dir+'/'+(S.exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',blob:f.blob};
+    });
+
+    const partSuffix = fs.length > CHUNK_SIZE ? `_Bagian${Math.floor(i/CHUNK_SIZE)+1}` : '';
+    const nm = `${projName}_${dateStr}${partSuffix}.zip`;
+    
+    try {
+      const b = await zip(files);
+      const file = new File([b], nm, {type:'application/zip'});
+      
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        await navigator.share({files:[file]});
+      } else {
+        const a = document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nm; a.click();
+      }
+      
+      totalSaved += chunk.length;
+      await new Promise(r => setTimeout(r, 800));
+      
+    } catch(err) {
+      if(err.name === 'AbortError') { xs.textContent = 'Dibatalkan.'; return; }
+      xs.textContent = 'Gagal menyimpan. Coba lagi atau kurangi filter.';
+      return;
+    }
+  }
+  
+  xs.textContent=`✓ Selesai! ${totalSaved} foto berhasil diexport.`;
 }
 
 /* ---------- Init ---------- */
