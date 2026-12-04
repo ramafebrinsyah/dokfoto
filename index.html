@@ -255,6 +255,9 @@ function render(){
   if(S.tab==='gal') gal($('#c'));
   if(S.tab==='map') map($('#c'));
   if(S.tab==='ex') ex($('#c'));
+  
+  // Memanggil Lazy Load agar memori tidak penuh
+  setTimeout(initLazyLoad, 100);
 }
 
 /* ---------- Home & Modals ---------- */
@@ -408,14 +411,12 @@ async function addF(inp, source){
 }
 
 /* ---------- Galeri ---------- */
-function toggleSelect(){ S.selMode = !S.selMode; S.selected.clear(); render(); }
-function togglePhoto(id){ S.selected.has(id) ? S.selected.delete(id) : S.selected.add(id); render(); }
-async function deleteSelected(){
-  if(!S.selected.size) return;
-  if(!confirm(`Hapus ${S.selected.size} foto?`)) return;
-  for(let id of S.selected){ PH = PH.filter(f => f.id !== id); try{ await del('f', id); }catch(e){} }
-  S.selMode = false; S.selected.clear(); render();
+function toggleSelect(){ 
+  S.selMode = !S.selMode; 
+  S.selected.clear(); 
+  render(); 
 }
+
 function gal(c){
   const fs=pf(), by=S.by;
   const list=S.flt?fs.filter(f=>f.date===S.flt):fs;
@@ -427,15 +428,23 @@ function gal(c){
     ${!fs.length?empty(I.image,'Belum ada foto','Ketuk tombol + di bawah untuk menambahkan.'):''}
   `;
 }
+
 function groups(list,by){
   const g={};
   list.forEach(f=>{ const k=by==='date'?f.date:(f.job||'Tanpa jenis'); (g[k]=g[k]||[]).push(f); });
   return Object.keys(g).sort((a,b)=>by==='date'?b.localeCompare(a):a.localeCompare(b)).map(k=>`
     <h2 style="font-size:18px;font-weight:800;margin:20px 20px 10px">${by==='date'?lbl(k):E(k)}</h2>
     <div class="photo-grid">
-      ${g[k].sort((a,b)=>a.ts-b.ts).map(f=>`<button class="photo ${S.selMode?'sel-mode':''} ${S.selected.has(f.id)?'selected':''}" onclick="${S.selMode ? `togglePhoto('${f.id}')` : `view('${f.id}')`}"><img src="${url(f)}" loading="lazy">${S.selMode?`<div class="check"></div>`:''}</button>`).join('')}
+      ${g[k].sort((a,b)=>a.ts-b.ts).map(f=>`
+        <button class="photo ${S.selMode?'sel-mode':''} ${S.selected.has(f.id)?'selected':''}" 
+                onclick="${S.selMode ? `togglePhoto('${f.id}')` : `view('${f.id}')`}">
+          <img data-src="${url(f)}" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" loading="lazy" class="lazy-img">
+          ${S.selMode?`<div class="check"></div>`:''}
+        </button>
+      `).join('')}
     </div>`).join('');
 }
+
 function cal(fs){
   const m=S.cm,y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1).getDay(),n=new Date(y,mo+1,0).getDate();
   let h=`<div class="calendar-head" style="display:flex;justify-content:space-between;align-items:center;margin:10px 20px 16px"><button class="icon-btn" onclick="S.cm=new Date(${y},${mo-1},1);render()">${I.back}</button><h2 style="font-size:22px;font-weight:800">${BLN[mo]} ${y}</h2><button class="icon-btn" onclick="S.cm=new Date(${y},${mo+1},1);render()" style="transform:rotate(180deg)">${I.back}</button></div><div class="calendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 20px">${HARI.map(x=>`<div style="text-align:center;font-size:11px;color:var(--muted);font-weight:700">${x.slice(0,3)}</div>`).join('')}${'<div></div>'.repeat(first)}`;
@@ -582,11 +591,8 @@ async function zip(files){
   z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
   
   const blob = new Blob([...out,...cd,z.buffer],{type:'application/zip'});
-  
-  // PENTING: Kosongkan array untuk membersihkan RAM agar Safari tidak crash
   out.length = 0; 
   cd.length = 0;
-  
   return blob;
 }
 
@@ -641,12 +647,24 @@ async function doZip(part){
     }
     
   } catch(err) {
-    if(err.name === 'AbortError') { 
-      xs.textContent = 'Dibatalkan.'; 
-      return; 
-    }
+    if(err.name === 'AbortError') { xs.textContent = 'Dibatalkan.'; return; }
     xs.textContent = 'Gagal menyimpan. Pastikan memori HP cukup.';
   }
+}
+
+/* ---------- Lazy Loader ---------- */
+function initLazyLoad() {
+  const images = document.querySelectorAll('.lazy-img');
+  const observer = new IntersectionObserver((entries, obs) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const img = entry.target;
+        img.src = img.getAttribute('data-src');
+        obs.unobserve(img);
+      }
+    });
+  }, { rootMargin: '100px' });
+  images.forEach(img => observer.observe(img));
 }
 
 /* ---------- Init ---------- */
