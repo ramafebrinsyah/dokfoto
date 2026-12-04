@@ -1,4 +1,4 @@
-const C='dokfoto-v7';
+const C='dokfoto-v8';
 const F=['./', 'index.html', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install',e=>{
