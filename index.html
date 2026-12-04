@@ -667,16 +667,35 @@ async function doZip(part){
     const b = await zip(files);
     const file = new File([b], nm, {type:'application/zip'});
     
+    let shared = false;
     if(navigator.canShare && navigator.canShare({files:[file]})){
-      await navigator.share({files:[file]});
-      xs.textContent = `✓ Bagian ${part} berhasil diexport!`;
-    } else {
-      const a = document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nm; a.click();
-      xs.textContent = `✓ Bagian ${part} terunduh!`;
+      try {
+        await navigator.share({files:[file]});
+        shared = true;
+        xs.textContent = `✓ Bagian ${part} berhasil dibagikan!`;
+      } catch (shareErr) {
+        if(shareErr.name === 'AbortError') { 
+          xs.textContent = 'Dibatalkan.'; 
+          return; 
+        }
+        console.warn("Share API gagal, beralih ke download langsung", shareErr);
+        shared = false;
+      }
+    }
+
+    if (!shared) {
+      const a = document.createElement('a'); 
+      a.href = URL.createObjectURL(b); 
+      a.download = nm; 
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      xs.textContent = `✓ Bagian ${part} terunduh! Cek folder "Download" di HP.`;
     }
     
   } catch(err) {
-    if(err.name === 'AbortError') { xs.textContent = 'Dibatalkan.'; return; }
+    console.error(err);
     xs.textContent = 'Gagal menyimpan. Pastikan memori HP cukup.';
   }
 }
