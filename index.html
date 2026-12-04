@@ -247,7 +247,7 @@ function render(){
     </nav>
     `}
     <div class="float-actions ${S.selMode?'show':''}" style="padding:0 20px">
-      <button class="btn primary" onclick="deleteSelected()" style="background:var(--danger);box-shadow:0 4px 15px rgba(255,69,58,0.4)">Hapus ${S.selected.size} Foto</button>
+      <button class="btn primary" onclick="deleteSelected()" style="background:var(--danger);box-shadow:0 4px 15px rgba(255,69,58,0.4)" id="del-btn">Hapus ${S.selected.size} Foto</button>
     </div>
   `;
 
@@ -416,6 +416,23 @@ function toggleSelect(){
   render(); 
 }
 
+function handlePhotoClick(id) {
+  if (S.selMode) {
+    const btn = document.querySelector(`.photo[data-id="${id}"]`);
+    if (S.selected.has(id)) {
+      S.selected.delete(id);
+      if (btn) btn.classList.remove('selected');
+    } else {
+      S.selected.add(id);
+      if (btn) btn.classList.add('selected');
+    }
+    const delBtn = document.getElementById('del-btn');
+    if (delBtn) delBtn.textContent = `Hapus ${S.selected.size} Foto`;
+  } else {
+    view(id);
+  }
+}
+
 function gal(c){
   const fs=pf(), by=S.by;
   const list=S.flt?fs.filter(f=>f.date===S.flt):fs;
@@ -436,7 +453,8 @@ function groups(list,by){
     <div class="photo-grid">
       ${g[k].sort((a,b)=>a.ts-b.ts).map(f=>`
         <button class="photo ${S.selMode?'sel-mode':''} ${S.selected.has(f.id)?'selected':''}" 
-                onclick="${S.selMode ? `togglePhoto('${f.id}')` : `view('${f.id}')`}">
+                data-id="${f.id}"
+                onclick="handlePhotoClick('${f.id}')">
           <img data-src="${url(f)}" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" loading="lazy" class="lazy-img">
           ${S.selMode?`<div class="check"></div>`:''}
         </button>
@@ -463,6 +481,18 @@ async function delSingle(id){
   if(!confirm('Hapus foto ini?'))return;
   PH=PH.filter(f=>f.id!==id); try{await del('f',id)}catch(e){}
   $('#vw').style.display='none'; render();
+}
+
+async function deleteSelected(){
+  if(!S.selected.size) return;
+  if(!confirm(`Hapus ${S.selected.size} foto yang dipilih?`)) return;
+  for(let id of S.selected){ 
+    PH = PH.filter(f => f.id !== id); 
+    try{ await del('f', id); }catch(e){} 
+  }
+  S.selMode = false; 
+  S.selected.clear(); 
+  render();
 }
 
 /* ---------- PETA SATELIT (LEAFLET) ---------- */
@@ -662,7 +692,7 @@ function initLazyLoad() {
         obs.unobserve(img);
       }
     });
-  }, { rootMargin: '200px' }); // Margin 200px agar foto termuat lebih awal
+  }, { rootMargin: '200px' });
   images.forEach(img => observer.observe(img));
 }
 
