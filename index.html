@@ -517,9 +517,25 @@ function map(c){
   }, 50);
 }
 
-/* ---------- Export (Dengan Filter Tanggal) ---------- */
+/* ---------- Export (Manual 50 Foto) ---------- */
 function ex(c){
   const p=proj();
+  const totalFoto = pf().length;
+  const chunks = Math.ceil(totalFoto / 50); // Batas 50 foto per ZIP
+  
+  let buttonsHtml = '';
+  if(totalFoto > 0) {
+    if(totalFoto <= 50) {
+      buttonsHtml = `<button class="btn primary" onclick="doZip(1)" style="margin-bottom:10px">Download Semua (${totalFoto} Foto)</button>`;
+    } else {
+      for(let i=1; i<=chunks; i++) {
+        const start = (i-1)*50 + 1;
+        const end = Math.min(i*50, totalFoto);
+        buttonsHtml += `<button class="btn primary" onclick="doZip(${i})" style="margin-bottom:10px">Download Bagian ${i} (Foto ${start}-${end})</button>`;
+      }
+    }
+  }
+
   c.innerHTML=`
     <h2 style="font-size:18px;font-weight:800;margin:0 20px 16px">Ekspor Lokal (ZIP)</h2>
     <div class="segmented" style="flex-direction:column">
@@ -539,9 +555,9 @@ function ex(c){
     </div>
 
     <div class="card stack">
-      <button class="btn primary" onclick="doZip()">Buat File ZIP</button>
-      <p style="text-align:center;font-size:13px;color:var(--muted);margin-top:10px;font-weight:500" id="xs">${pf().length} foto siap diexport.</p>
-      <p style="text-align:center;font-size:11px;color:var(--danger);margin-top:4px">*Jika foto banyak, aplikasi akan membaginya menjadi ZIP kecil (15 foto/ZIP). Harap tunggu 2 detik di setiap prosesnya.</p>
+      ${buttonsHtml}
+      <p style="text-align:center;font-size:13px;color:var(--muted);margin-top:10px;font-weight:500" id="xs">Pilih bagian yang ingin didownload.</p>
+      <p style="text-align:center;font-size:11px;color:var(--danger);margin-top:4px">*Karena keterbatasan iOS, foto dibagi maksimal 50 per ZIP. Silakan download satu per satu.</p>
     </div>
   `;
 }
@@ -574,7 +590,7 @@ async function zip(files){
   return blob;
 }
 
-async function doZip(){
+async function doZip(part){
   const j=$('#xj').value;
   const d1=$('#xd1').value;
   const d2=$('#xd2').value;
@@ -591,53 +607,46 @@ async function doZip(){
   
   if(!fs.length){ xs.textContent='Tidak ada foto yang cocok dengan filter.'; return; }
   
+  const CHUNK_SIZE = 50;
+  const startIdx = (part - 1) * CHUNK_SIZE;
+  const chunk = fs.slice(startIdx, startIdx + CHUNK_SIZE);
+  
+  if(!chunk.length) { xs.textContent = 'Bagian ini kosong.'; return; }
+  
+  xs.textContent = `Memproses Bagian ${part}...`;
+  
   const cl=s=>(s||'Tanpa jenis').replace(/[\\/:*?"<>|]/g,'_');
   const projName = cl(proj().name);
   const dateStr = iso(new Date());
   
-  // Batas maksimal 15 foto per ZIP untuk mencegah HP kehabisan RAM
-  const CHUNK_SIZE = 15;
-  let totalSaved = 0;
+  const cn={};
+  const files = chunk.sort((a,b)=>a.ts-b.ts).map(f=>{
+    const jb=cl(f.job), dir=S.exp==='job'?jb:S.exp==='date'?f.date:jb+'/'+f.date;
+    cn[dir]=(cn[dir]||0)+1;
+    return{name:dir+'/'+(S.exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',blob:f.blob};
+  });
 
-  for(let i=0; i<fs.length; i+=CHUNK_SIZE){
-    const chunk = fs.slice(i, i+CHUNK_SIZE);
-    xs.textContent = `Memproses bagian ${Math.floor(i/CHUNK_SIZE)+1}... (${totalSaved}/${fs.length} foto)`;
-    
-    const cn={};
-    const files = chunk.sort((a,b)=>a.ts-b.ts).map(f=>{
-      const jb=cl(f.job), dir=S.exp==='job'?jb:S.exp==='date'?f.date:jb+'/'+f.date;
-      cn[dir]=(cn[dir]||0)+1;
-      return{name:dir+'/'+(S.exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',blob:f.blob};
-    });
-
-    const partSuffix = fs.length > CHUNK_SIZE ? `_Bagian${Math.floor(i/CHUNK_SIZE)+1}` : '';
-    const nm = `${projName}_${dateStr}${partSuffix}.zip`;
-    
-    try {
-      const b = await zip(files);
-      const file = new File([b], nm, {type:'application/zip'});
-      
-      if(navigator.canShare && navigator.canShare({files:[file]})){
-        await navigator.share({files:[file]});
-      } else {
-        const a = document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nm; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      }
-      
-      totalSaved += chunk.length;
-      xs.textContent = `✓ Bagian ${Math.floor(i/CHUNK_SIZE)+1} selesai. (${totalSaved}/${fs.length} foto)`;
-      
-      // Jeda 2 detik agar iOS selesai memproses dan membuang memori sebelum lanjut
-      await new Promise(r => setTimeout(r, 2000));
-      
-    } catch(err) {
-      if(err.name === 'AbortError') { xs.textContent = 'Dibatalkan.'; return; }
-      xs.textContent = 'Gagal menyimpan. Coba lagi atau kurangi filter.';
-      return;
-    }
-  }
+  const nm = `${projName}_${dateStr}_Bagian${part}.zip`;
   
-  xs.textContent=`✓ Selesai! ${totalSaved} foto berhasil diexport.`;
+  try {
+    const b = await zip(files);
+    const file = new File([b], nm, {type:'application/zip'});
+    
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file]});
+      xs.textContent = `✓ Bagian ${part} berhasil diexport!`;
+    } else {
+      const a = document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nm; a.click();
+      xs.textContent = `✓ Bagian ${part} terunduh!`;
+    }
+    
+  } catch(err) {
+    if(err.name === 'AbortError') { 
+      xs.textContent = 'Dibatalkan.'; 
+      return; 
+    }
+    xs.textContent = 'Gagal menyimpan. Pastikan memori HP cukup.';
+  }
 }
 
 /* ---------- Init ---------- */
