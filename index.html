@@ -541,6 +541,7 @@ function ex(c){
     <div class="card stack">
       <button class="btn primary" onclick="doZip()">Buat File ZIP</button>
       <p style="text-align:center;font-size:13px;color:var(--muted);margin-top:10px;font-weight:500" id="xs">${pf().length} foto siap diexport.</p>
+      <p style="text-align:center;font-size:11px;color:var(--danger);margin-top:4px">*Jika foto banyak, aplikasi akan membaginya menjadi ZIP kecil (15 foto/ZIP). Harap tunggu 2 detik di setiap prosesnya.</p>
     </div>
   `;
 }
@@ -551,7 +552,10 @@ const crc=u=>{let c=~0;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);retu
 async function zip(files){
   const en=new TextEncoder(),out=[],cd=[];let off=0;
   for(const f of files){
-    const nm=en.encode(f.name),d=new Uint8Array(await f.blob.arrayBuffer()),c=crc(d),h=new DataView(new ArrayBuffer(30));
+    const nm=en.encode(f.name);
+    const d=new Uint8Array(await f.blob.arrayBuffer());
+    const c=crc(d);
+    const h=new DataView(new ArrayBuffer(30));
     [[0,0x04034b50,4],[4,20,2],[6,0x800,2],[8,0,2],[10,0,2],[12,0x21,2],[14,c,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,s])=>s==4?h.setUint32(o,v,true):h.setUint16(o,v,true));
     out.push(h.buffer,nm,d);
     const e=new DataView(new ArrayBuffer(46));
@@ -560,7 +564,14 @@ async function zip(files){
   }
   const cs=cd.reduce((a,b)=>a+b.byteLength,0),z=new DataView(new ArrayBuffer(22));
   z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
-  return new Blob([...out,...cd,z.buffer],{type:'application/zip'});
+  
+  const blob = new Blob([...out,...cd,z.buffer],{type:'application/zip'});
+  
+  // PENTING: Kosongkan array untuk membersihkan RAM agar Safari tidak crash
+  out.length = 0; 
+  cd.length = 0;
+  
+  return blob;
 }
 
 async function doZip(){
@@ -584,12 +595,13 @@ async function doZip(){
   const projName = cl(proj().name);
   const dateStr = iso(new Date());
   
-  const CHUNK_SIZE = 50;
+  // Batas maksimal 15 foto per ZIP untuk mencegah HP kehabisan RAM
+  const CHUNK_SIZE = 15;
   let totalSaved = 0;
 
   for(let i=0; i<fs.length; i+=CHUNK_SIZE){
     const chunk = fs.slice(i, i+CHUNK_SIZE);
-    xs.textContent = `Memproses ZIP bagian ${Math.floor(i/CHUNK_SIZE)+1}... (${totalSaved}/${fs.length} foto)`;
+    xs.textContent = `Memproses bagian ${Math.floor(i/CHUNK_SIZE)+1}... (${totalSaved}/${fs.length} foto)`;
     
     const cn={};
     const files = chunk.sort((a,b)=>a.ts-b.ts).map(f=>{
@@ -609,10 +621,14 @@ async function doZip(){
         await navigator.share({files:[file]});
       } else {
         const a = document.createElement('a'); a.href=URL.createObjectURL(b); a.download=nm; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       }
       
       totalSaved += chunk.length;
-      await new Promise(r => setTimeout(r, 800));
+      xs.textContent = `✓ Bagian ${Math.floor(i/CHUNK_SIZE)+1} selesai. (${totalSaved}/${fs.length} foto)`;
+      
+      // Jeda 2 detik agar iOS selesai memproses dan membuang memori sebelum lanjut
+      await new Promise(r => setTimeout(r, 2000));
       
     } catch(err) {
       if(err.name === 'AbortError') { xs.textContent = 'Dibatalkan.'; return; }
