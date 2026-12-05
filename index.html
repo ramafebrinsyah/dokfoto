@@ -125,6 +125,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .modal-bg.show .modal{transform:translateY(0)}
 .modal-title{font-size:20px;font-weight:800;margin-bottom:20px;text-align:center}
 
+/* Float Actions (Perbaikan) */
 .float-actions{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;gap:10px;z-index:15;width:calc(100% - 40px);max-width:520px}
 .float-actions.show{display:flex}
 .warn{display:none;background:var(--danger);color:#FFF;padding:12px 16px;font-size:13px;text-align:center;font-weight:600}
@@ -175,13 +176,13 @@ const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','S
 const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 
 const CARD_COLORS = [
-  'linear-gradient(135deg, #F5D0FE 0%, #E9D5FF 100%)', // Purple
-  'linear-gradient(135deg, #FEF08A 0%, #FDE047 100%)', // Yellow
-  'linear-gradient(135deg, #BFDBFE 0%, #93C5FD 100%)', // Blue
-  'linear-gradient(135deg, #FECDD3 0%, #FDA4AF 100%)', // Red/Pink
-  'linear-gradient(135deg, #BBF7D0 0%, #86EFAC 100%)', // Green
-  'linear-gradient(135deg, #FED7AA 0%, #FDBA74 100%)', // Orange
-  'linear-gradient(135deg, #99F6E4 0%, #5EEAD4 100%)'  // Teal
+  'linear-gradient(135deg, #F5D0FE 0%, #E9D5FF 100%)',
+  'linear-gradient(135deg, #FEF08A 0%, #FDE047 100%)',
+  'linear-gradient(135deg, #BFDBFE 0%, #93C5FD 100%)',
+  'linear-gradient(135deg, #FECDD3 0%, #FDA4AF 100%)',
+  'linear-gradient(135deg, #BBF7D0 0%, #86EFAC 100%)',
+  'linear-gradient(135deg, #FED7AA 0%, #FDBA74 100%)',
+  'linear-gradient(135deg, #99F6E4 0%, #5EEAD4 100%)'
 ];
 
 let db,P=[],PH=[],S={
@@ -270,10 +271,14 @@ function render(){
       <button class="${S.tab==='ex'?'on':''}" onclick="S.tab='ex';render()">${I.download}<span>Export</span></button>
     </nav>
     `}
-    <div class="float-actions ${S.selMode?'show':''}" style="padding:0 20px; display:flex; gap:8px;">
+    
+    <!-- FITUR PINDAH & HAPUS HANYA MUNCUL SAAT SELECT MODE -->
+    ${S.selMode ? `
+    <div class="float-actions show" style="padding:0 20px; display:flex; gap:8px;">
       <button class="btn" onclick="openMoveCategoryModal()" style="background:var(--accent-bg);color:var(--accent);flex:1;border-color:var(--accent-bg);"><span style="display:flex;justify-content:center;align-items:center;gap:6px;">${I.move} Pindah</span></button>
       <button class="btn primary" onclick="deleteSelected()" style="background:var(--danger);box-shadow:0 4px 15px rgba(255,69,58,0.4);flex:2;" id="del-btn">Hapus ${S.selected.size} Foto</button>
     </div>
+    ` : ''}
   `;
 
   if(S.tab==='up') up($('#c'));
@@ -353,7 +358,6 @@ async function exportProject(id) {
   }
 
   const zip = new JSZip();
-  // Simpan data proyek (tanpa foto untuk sementara)
   zip.file('project.json', JSON.stringify({ project: p, photos: pfs.map(f => ({id: f.id, date: f.date, job: f.job, lat: f.lat, lng: f.lng, ts: f.ts})) }));
 
   const folder = zip.folder('photos');
@@ -361,7 +365,7 @@ async function exportProject(id) {
   for(let f of pfs) {
     folder.file(f.id + '.jpg', f.blob);
     count++;
-    if(count % 10 === 0) await new Promise(r=>setTimeout(r, 10)); // biar ga freeze
+    if(count % 10 === 0) await new Promise(r=>setTimeout(r, 10));
   }
 
   $('#modal-content').innerHTML = `<div class="modal-title">Memproses Export...</div><p style="text-align:center;color:var(--muted)">Membuat file ZIP. Harap tunggu.</p>`;
@@ -389,10 +393,10 @@ async function importProject(input) {
   try {
     const zip = await JSZip.loadAsync(file);
     const projFile = zip.file('project.json');
-    if(!projFile) throw new Error('File project.json tidak ditemukan. Pastikan ini file backup yang benar.');
+    if(!projFile) throw new Error('File project.json tidak ditemukan.');
     
     const data = JSON.parse(await projFile.async('string'));
-    const newProjId = uid(); // Buat ID baru agar tidak bentrok
+    const newProjId = uid();
     const newProj = { ...data.project, id: newProjId, name: data.project.name + ' (Import)' };
     
     P.push(newProj);
@@ -548,7 +552,11 @@ function handlePhotoClick(id) {
 function gal(c){
   const fs=pf(), by=S.by;
   let list = S.flt ? fs.filter(f=>f.date===S.flt) : fs;
-  if (S.fltJob) list = list.filter(f => (f.job || 'Tanpa Kategori') === S.fltJob);
+  
+  // Jika sedang membuka kategori spesifik (dari Card)
+  if (S.fltJob) {
+    list = list.filter(f => (f.job || 'Tanpa Kategori') === S.fltJob);
+  }
 
   c.innerHTML=`
     ${S.view==='list'?`<div class="segmented">
@@ -562,7 +570,10 @@ function gal(c){
     ${S.fltJob?`<div style="text-align:center;margin-bottom:16px"><button class="btn" onclick="S.fltJob=null;render()" style="width:auto;padding:8px 16px;font-size:13px">Kembali ke Kategori</button></div>`:''}
     
     ${(S.view==='list' && by==='job' && !S.fltJob) ? groupsCards(fs) : ''}
-    ${((S.view==='list' && by==='date') || S.flt || S.fltJob) ? groups(list,by) : ''}
+    
+    <!-- JIKA SEDANG DI DALAM KATEGORI, TETAP DIKELOMPOKKAN BERDASARKAN TANGGAL -->
+    ${((S.view==='list' && by==='date') || S.flt) ? groups(list,'date') : ''}
+    ${(S.fltJob && !S.flt) ? groups(list,'date') : ''}
     
     ${!fs.length?empty(I.image,'Belum ada foto','Ketuk tombol + di bawah untuk menambahkan.'):''}
   `;
@@ -570,7 +581,6 @@ function gal(c){
 
 function groupsCards(fs) {
   const g = {};
-  // Pastikan "Tanpa Kategori" selalu ada
   g['Tanpa Kategori'] = [];
   
   fs.forEach(f=>{ 
@@ -578,7 +588,6 @@ function groupsCards(fs) {
     (g[k] = g[k] || []).push(f); 
   });
 
-  // Sort keys: Tanpa Kategori paling atas, sisanya alfabet
   const sortedKeys = Object.keys(g).sort((a,b) => {
     if(a === 'Tanpa Kategori') return -1;
     if(b === 'Tanpa Kategori') return 1;
