@@ -63,6 +63,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .btn:active{transform:scale(.97);background:rgba(255,255,255,0.7)}
 .btn.primary{background:var(--accent);border-color:var(--accent);box-shadow:0 4px 15px var(--accent-bg);color:#FFF}
 .btn.danger{background:rgba(255,59,48,0.15);border-color:rgba(255,59,48,0.3);color:var(--danger)}
+.btn:disabled{opacity:.6}
 
 /* Home Project */
 .project-card{display:flex;align-items:center;gap:16px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);box-shadow:0 8px 32px rgba(0,0,0,0.06), var(--glass-highlight);border-radius:24px;padding:16px;margin:0 20px 12px;text-align:left;width:calc(100% - 40px);position:relative;transition:transform 0.2s}
@@ -125,7 +126,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .modal-bg.show .modal{transform:translateY(0)}
 .modal-title{font-size:20px;font-weight:800;margin-bottom:20px;text-align:center}
 
-/* Float Actions (Perbaikan) */
+/* Float Actions */
 .float-actions{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;gap:10px;z-index:15;width:calc(100% - 40px);max-width:520px}
 .float-actions.show{display:flex}
 .warn{display:none;background:var(--danger);color:#FFF;padding:12px 16px;font-size:13px;text-align:center;font-weight:600}
@@ -188,7 +189,7 @@ const CARD_COLORS = [
 let db,P=[],PH=[],S={
   pid:null, tab:'gal', by:'date', view:'list', cm:new Date(),
   flt:null, fltJob:null, msg:'', selMode:false, selected:new Set(),
-  uploadJob: ''
+  uploadJob:'', exp:'job-date'
 },URLS={}, leafletMap=null;
 
 /* ---------- Database ---------- */
@@ -246,7 +247,7 @@ function render(){
   const a=$('#app');
   if(!S.pid){ home(a); return }
   const p=proj();
-  
+
   let actions='';
   if(S.tab==='gal'){
     actions=`<button class="icon-btn" onclick="toggleSelect()" style="${S.selMode?'background:var(--accent-bg);color:var(--accent)':''}">${S.selMode?I.close:I.select}</button>
@@ -271,8 +272,7 @@ function render(){
       <button class="${S.tab==='ex'?'on':''}" onclick="S.tab='ex';render()">${I.download}<span>Export</span></button>
     </nav>
     `}
-    
-    <!-- FITUR PINDAH & HAPUS HANYA MUNCUL SAAT SELECT MODE -->
+
     ${S.selMode ? `
     <div class="float-actions show" style="padding:0 20px; display:flex; gap:8px;">
       <button class="btn" onclick="openMoveCategoryModal()" style="background:var(--accent-bg);color:var(--accent);flex:1;border-color:var(--accent-bg);"><span style="display:flex;justify-content:center;align-items:center;gap:6px;">${I.move} Pindah</span></button>
@@ -285,8 +285,8 @@ function render(){
   if(S.tab==='gal') gal($('#c'));
   if(S.tab==='map') map($('#c'));
   if(S.tab==='ex') ex($('#c'));
-  
-  setTimeout(initLazyLoad, 100); 
+
+  setTimeout(initLazyLoad, 100);
 }
 
 /* ---------- Home & Modals ---------- */
@@ -352,7 +352,7 @@ async function exportProject(id) {
   const p = P.find(x=>x.id===id);
   if(!p) return;
   const pfs = PH.filter(f=>f.pid===id);
-  
+
   if(pfs.length === 0) {
     if(!confirm('Proyek ini belum ada fotonya. Tetap export?')) return;
   }
@@ -369,15 +369,21 @@ async function exportProject(id) {
   }
 
   $('#modal-content').innerHTML = `<div class="modal-title">Memproses Export...</div><p style="text-align:center;color:var(--muted)">Membuat file ZIP. Harap tunggu.</p>`;
-  
+
   try {
     const content = await zip.generateAsync({type:"blob"});
     const file = new File([content], `Backup_${p.name.replace(/[^a-z0-9]/gi, '_')}.zip`, {type:"application/zip"});
-    
+
     if(navigator.canShare && navigator.canShare({files:[file]})){
       await navigator.share({files:[file], title: 'Backup Proyek'});
     } else {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(content); a.download = file.name; a.click();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(content);
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
     }
     closeModal();
   } catch(e) {
@@ -389,20 +395,20 @@ async function importProject(input) {
   const file = input.files[0];
   input.value = '';
   if(!file) return;
-  
+
   try {
     const zip = await JSZip.loadAsync(file);
     const projFile = zip.file('project.json');
     if(!projFile) throw new Error('File project.json tidak ditemukan.');
-    
+
     const data = JSON.parse(await projFile.async('string'));
     const newProjId = uid();
     const newProj = { ...data.project, id: newProjId, name: data.project.name + ' (Import)' };
-    
+
     P.push(newProj);
     await put('p', newProj);
-    
-    const photos = data.photos;
+
+    const photos = data.photos || [];
     let count = 0;
     for(let pMeta of photos) {
       const imgFile = zip.file(`photos/${pMeta.id}.jpg`);
@@ -411,13 +417,13 @@ async function importProject(input) {
         const newPhoto = { ...pMeta, id: uid(), pid: newProjId, blob: blob };
         PH.push(newPhoto);
         await put('f', newPhoto);
+        count++;
       }
-      count++;
     }
-    
+
     alert(`Berhasil mengimport proyek "${newProj.name}" dengan ${count} foto.`);
     render();
-    
+
   } catch(e) {
     alert('Gagal import: ' + e.message);
   }
@@ -438,10 +444,10 @@ function up(c){
         </button>
       </div>
     </div>
-    
+
     <input type="file" id="fg" accept="image/*" multiple hidden onchange="addF(this, 'gallery')">
     <input type="file" id="fc" accept="image/*" capture="environment" hidden onchange="addF(this, 'camera')">
-    
+
     <div class="card stack" style="margin-top:20px">
       <label class="field-label">Pilih Kategori Saat Ini</label>
       <select id="uj">
@@ -500,7 +506,7 @@ async function addF(inp, source){
   try{
     for(const f of fs){
       S.msg=`Memproses ${++n}/${fs.length}…`; render();
-      
+
       let d = iso(new Date());
       let lat = null, lng = null;
 
@@ -526,10 +532,10 @@ async function addF(inp, source){
 }
 
 /* ---------- Galeri ---------- */
-function toggleSelect(){ 
-  S.selMode = !S.selMode; 
-  S.selected.clear(); 
-  render(); 
+function toggleSelect(){
+  S.selMode = !S.selMode;
+  S.selected.clear();
+  render();
 }
 
 function handlePhotoClick(id) {
@@ -552,8 +558,7 @@ function handlePhotoClick(id) {
 function gal(c){
   const fs=pf(), by=S.by;
   let list = S.flt ? fs.filter(f=>f.date===S.flt) : fs;
-  
-  // Jika sedang membuka kategori spesifik (dari Card)
+
   if (S.fltJob) {
     list = list.filter(f => (f.job || 'Tanpa Kategori') === S.fltJob);
   }
@@ -563,67 +568,100 @@ function gal(c){
       <button class="${by==='date'?'on':''}" onclick="S.by='date';S.fltJob=null;render()">Per tanggal</button>
       <button class="${by==='job'?'on':''}" onclick="S.by='job';S.fltJob=null;render()">Per jenis</button>
     </div>`:''}
-    
+
     ${S.view==='cal'?cal(fs):''}
-    
+
     ${S.flt?`<div style="text-align:center;margin-bottom:16px"><button class="btn" onclick="S.flt=null;render()" style="width:auto;padding:8px 16px;font-size:13px">Tampilkan Semua Tanggal</button></div>`:''}
     ${S.fltJob?`<div style="text-align:center;margin-bottom:16px"><button class="btn" onclick="S.fltJob=null;render()" style="width:auto;padding:8px 16px;font-size:13px">Kembali ke Kategori</button></div>`:''}
-    
-    ${(S.view==='list' && by==='job' && !S.fltJob) ? groupsCards(fs) : ''}
-    
-    <!-- JIKA SEDANG DI DALAM KATEGORI, TETAP DIKELOMPOKKAN BERDASARKAN TANGGAL -->
+
+    ${(S.view==='list' && by==='job' && !S.fltJob && !S.flt) ? groupsCards(fs) : ''}
+
     ${((S.view==='list' && by==='date') || S.flt) ? groups(list,'date') : ''}
     ${(S.fltJob && !S.flt) ? groups(list,'date') : ''}
-    
+
     ${!fs.length?empty(I.image,'Belum ada foto','Ketuk tombol + di bawah untuk menambahkan.'):''}
   `;
 }
 
 function groupsCards(fs) {
-  const g = {};
-  g['Tanpa Kategori'] = [];
-  
-  fs.forEach(f=>{ 
-    const k = f.job || 'Tanpa Kategori'; 
-    (g[k] = g[k] || []).push(f); 
+  const seen = new Set();
+
+  const unique = (fs || []).filter(f => {
+    if (!f || !f.id || seen.has(f.id)) return false;
+    seen.add(f.id);
+    return true;
   });
 
-  const sortedKeys = Object.keys(g).sort((a,b) => {
-    if(a === 'Tanpa Kategori') return -1;
-    if(b === 'Tanpa Kategori') return 1;
+  const g = { 'Tanpa Kategori': [] };
+
+  unique.forEach(f => {
+    const k = f.job || 'Tanpa Kategori';
+    (g[k] = g[k] || []).push(f);
+  });
+
+  const sortedKeys = Object.keys(g).sort((a, b) => {
+    if (a === 'Tanpa Kategori') return -1;
+    if (b === 'Tanpa Kategori') return 1;
     return a.localeCompare(b);
   });
 
   return `<div class="cat-card-container">
-    ${sortedKeys.map((k, i) => `
-      <div class="cat-card" style="background: ${CARD_COLORS[i % CARD_COLORS.length]}" onclick="S.fltJob='${k}';render()">
+    ${sortedKeys.map((k, i) => {
+      const encoded = encodeURIComponent(k).replace(/'/g, '%27');
+      return `
+      <div class="cat-card"
+           style="background: ${CARD_COLORS[i % CARD_COLORS.length]}"
+           onclick="S.fltJob=decodeURIComponent('${encoded}');render()">
         <div class="cat-card-content">
           <h2>${E(k)}</h2>
           <p>${g[k].length} Foto</p>
         </div>
-        <button class="plus-btn" onclick="event.stopPropagation(); S.tab='up'; S.uploadJob='${k==='Tanpa Kategori'?'':k}'; render();">
+        <button type="button" class="plus-btn"
+          onclick="event.stopPropagation(); S.tab='up'; S.uploadJob=decodeURIComponent('${k === 'Tanpa Kategori' ? '' : encoded}'); render();">
           ${I.plus}
         </button>
       </div>
-    `).join('')}
+      `;
+    }).join('')}
   </div>`;
 }
 
-function groups(list,by){
-  const g={};
-  list.forEach(f=>{ const k=by==='date'?f.date:(f.job||'Tanpa jenis'); (g[k]=g[k]||[]).push(f); });
-  return Object.keys(g).sort((a,b)=>by==='date'?b.localeCompare(a):a.localeCompare(b)).map(k=>`
-    <h2 style="font-size:18px;font-weight:800;margin:20px 20px 10px">${by==='date'?lbl(k):E(k)}</h2>
-    <div class="photo-grid">
-      ${g[k].sort((a,b)=>a.ts-b.ts).map(f=>`
-        <button class="photo ${S.selMode?'sel-mode':''} ${S.selected.has(f.id)?'selected':''}" 
-                data-id="${f.id}"
-                onclick="handlePhotoClick('${f.id}')">
-          <img data-src="${url(f)}" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" loading="lazy" class="lazy-img">
-          ${S.selMode?`<div class="check"></div>`:''}
-        </button>
-      `).join('')}
-    </div>`).join('');
+function groups(list, by) {
+  const seen = new Set();
+
+  const unique = (list || []).filter(f => {
+    if (!f || !f.id || seen.has(f.id)) return false;
+    seen.add(f.id);
+    return true;
+  });
+
+  const g = {};
+
+  unique.forEach(f => {
+    const k = by === 'date' ? f.date : (f.job || 'Tanpa jenis');
+    (g[k] = g[k] || []).push(f);
+  });
+
+  return Object.keys(g)
+    .sort((a, b) => by === 'date' ? b.localeCompare(a) : a.localeCompare(b))
+    .map(k => `
+      <h2 style="font-size:18px;font-weight:800;margin:20px 20px 10px">
+        ${by === 'date' ? lbl(k) : E(k)}
+      </h2>
+      <div class="photo-grid">
+        ${g[k].sort((a, b) => a.ts - b.ts).map(f => `
+          <button class="photo ${S.selMode ? 'sel-mode' : ''} ${S.selected.has(f.id) ? 'selected' : ''}"
+                  data-id="${f.id}"
+                  onclick="handlePhotoClick('${f.id}')">
+            <img data-src="${url(f)}"
+                 src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+                 loading="lazy"
+                 class="lazy-img">
+            ${S.selMode ? `<div class="check"></div>` : ''}
+          </button>
+        `).join('')}
+      </div>
+    `).join('');
 }
 
 function cal(fs){
@@ -650,58 +688,122 @@ async function delSingle(id){
 async function deleteSelected(){
   if(!S.selected.size) return;
   if(!confirm(`Hapus ${S.selected.size} foto yang dipilih?`)) return;
-  for(let id of S.selected){ 
-    PH = PH.filter(f => f.id !== id); 
-    try{ await del('f', id); }catch(e){} 
+  for(let id of S.selected){
+    PH = PH.filter(f => f.id !== id);
+    try{ await del('f', id); }catch(e){}
   }
-  S.selMode = false; 
-  S.selected.clear(); 
+  S.selMode = false;
+  S.selected.clear();
   render();
 }
 
 function openMoveCategoryModal() {
-  if(!S.selected.size) { alert('Pilih foto terlebih dahulu.'); return; }
+  if(!S.selected.size) {
+    alert('Pilih foto terlebih dahulu.');
+    return;
+  }
+
   const p = proj();
-  const bg=$('#modal-bg'), mc=$('#modal-content');
+  const bg = $('#modal-bg');
+  const mc = $('#modal-content');
   bg.classList.add('show');
-  
+
   mc.innerHTML = `
     <div class="modal-title">Pindah Kategori</div>
-    <p style="text-align:center;font-size:14px;color:var(--muted);margin-bottom:16px;">Pindahkan ${S.selected.size} foto ke:</p>
+    <p style="text-align:center;font-size:14px;color:var(--muted);margin-bottom:16px;">
+      Pindahkan ${S.selected.size} foto ke:
+    </p>
     <div class="stack">
       <select id="move-cat-select">
         <option value="">Tanpa Kategori</option>
-        ${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}
+        ${(p.jobs || []).map(j => `<option value="${E(j)}">${E(j)}</option>`).join('')}
       </select>
-      <button class="btn primary" onclick="moveSelectedCategory()">Pindahkan</button>
-      <button class="btn" onclick="closeModal()">Batal</button>
+
+      <button type="button" class="btn primary" id="move-cat-btn"
+        onclick="moveSelectedCategory(event)">
+        Pindahkan
+      </button>
+
+      <button type="button" class="btn" onclick="closeModal()">
+        Batal
+      </button>
     </div>
   `;
 }
 
-async function moveSelectedCategory() {
-  const newJob = $('#move-cat-select').value;
-  if(!S.selected.size) return;
-  
-  for(let id of S.selected) {
-    const f = PH.find(x => x.id === id);
-    if(f) {
+async function moveSelectedCategory(ev) {
+  if (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+
+  const sel = $('#move-cat-select');
+  const btn = $('#move-cat-btn');
+  const newJob = sel ? sel.value : '';
+
+  const ids = [...new Set(S.selected)];
+
+  if (!ids.length) return;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Memindahkan...';
+  }
+
+  try {
+    let moved = 0;
+    let skipped = 0;
+
+    for (const id of ids) {
+      const f = PH.find(x => x.id === id);
+      if (!f) continue;
+
+      const oldJob = f.job || '';
+
+      if (oldJob === newJob) {
+        skipped++;
+        continue;
+      }
+
       f.job = newJob;
-      await put('f', f);
+
+      try {
+        await put('f', f);
+        moved++;
+      } catch (err) {
+        f.job = oldJob;
+        throw err;
+      }
+    }
+
+    const seen = new Set();
+    PH = PH.filter(f => {
+      if (!f || !f.id || seen.has(f.id)) return false;
+      seen.add(f.id);
+      return true;
+    });
+
+    closeModal();
+    S.selMode = false;
+    S.selected.clear();
+    render();
+
+    console.log(`Pindah kategori selesai: ${moved} dipindah, ${skipped} dilewati.`);
+  } catch (err) {
+    alert('Gagal memindahkan kategori: ' + err.message);
+
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Pindahkan';
     }
   }
-  
-  closeModal();
-  S.selMode = false;
-  S.selected.clear();
-  render();
 }
 
 /* ---------- PETA SATELIT (LEAFLET) ---------- */
 function map(c){
   const fs=pf().filter(f=>f.lat!=null && f.lng!=null);
   const no=pf().length-fs.length;
-  
+
   if(!fs.length){
     c.innerHTML=`<h2 style="margin:20px;font-size:20px;font-weight:800">Peta</h2>${empty(I.map,'Lokasi tidak ditemukan','Foto yang memiliki data GPS di metadatanya akan muncul di sini.')}`;
     return;
@@ -717,10 +819,10 @@ function map(c){
 
   setTimeout(() => {
     if(leafletMap) { leafletMap.remove(); leafletMap = null; }
-    
+
     const center = [fs[0].lat, fs[0].lng];
     leafletMap = L.map('map-container', { zoomControl: false }).setView(center, 15);
-    
+
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri',
       maxZoom: 19
@@ -736,19 +838,19 @@ function map(c){
     });
 
     const bounds = L.latLngBounds();
-    
+
     fs.forEach(f => {
       const pos = [f.lat, f.lng];
       bounds.extend(pos);
-      
+
       const marker = L.marker(pos, { icon: customIcon }).addTo(leafletMap);
-      
+
       const popupContent = `
         <img src="${url(f)}" class="popup-img" onclick="view('${f.id}')" style="cursor:pointer">
         <div class="popup-title">${E(f.job || 'Tanpa Kategori')}</div>
         <div class="popup-meta">${lbl(f.date)}</div>
       `;
-      
+
       marker.bindPopup(popupContent, { minWidth: 140 });
     });
 
@@ -762,7 +864,9 @@ function ex(c){
   const p=proj();
   const totalFoto = pf().length;
   const chunks = Math.ceil(totalFoto / 50);
-  
+  const exp = S.exp || 'job-date';
+  S.exp = exp;
+
   let buttonsHtml = '';
   if(totalFoto > 0) {
     if(totalFoto <= 50) {
@@ -779,13 +883,17 @@ function ex(c){
   c.innerHTML=`
     <h2 style="font-size:18px;font-weight:800;margin:0 20px 16px">Ekspor Lokal (ZIP)</h2>
     <div class="segmented" style="flex-direction:column">
-      ${[['job','Folder Jenis Pekerjaan'],['date','Folder Tanggal'],['job-date','Jenis › Tanggal']].map(([k,t])=>`<button class="${S.exp===k?'on':''}" onclick="S.exp='${k}';render()" style="text-align:left;padding:14px">${t}</button>`).join('')}
+      ${[['job','Folder Jenis Pekerjaan'],['date','Folder Tanggal'],['job-date','Jenis › Tanggal']].map(([k,t])=>`<button class="${exp===k?'on':''}" onclick="S.exp='${k}';render()" style="text-align:left;padding:14px">${t}</button>`).join('')}
     </div>
-    
+
     <div class="card stack">
       <label class="field-label">Filter Jenis (Opsional)</label>
-      <select id="xj"><option value="">Semua jenis</option><option value="">Tanpa Kategori</option>${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}</select>
-      
+      <select id="xj">
+        <option value="">Semua jenis</option>
+        <option value="__none__">Tanpa Kategori</option>
+        ${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}
+      </select>
+
       <label class="field-label" style="margin-top:8px">Rentang Tanggal (Opsional)</label>
       <div style="display:flex;gap:10px">
         <input type="date" id="xd1" style="flex:1">
@@ -820,9 +928,9 @@ async function zip(files){
   }
   const cs=cd.reduce((a,b)=>a+b.byteLength,0),z=new DataView(new ArrayBuffer(22));
   z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
-  
+
   const blob = new Blob([...out,...cd,z.buffer],{type:'application/zip'});
-  out.length = 0; 
+  out.length = 0;
   cd.length = 0;
   return blob;
 }
@@ -832,43 +940,48 @@ async function doZip(part){
   const d1=$('#xd1').value;
   const d2=$('#xd2').value;
   const xs=$('#xs');
-  
+  const exp = S.exp || 'job-date';
+
   let fs=pf().filter(f=>{
-    let matchJ = !j || f.job === j;
+    let matchJ = !j || (j === '__none__' ? !f.job : f.job === j);
     let matchD = true;
     if(d1 && d2) matchD = f.date >= d1 && f.date <= d2;
     else if(d1) matchD = f.date >= d1;
     else if(d2) matchD = f.date <= d2;
     return matchJ && matchD;
   });
-  
+
   if(!fs.length){ xs.textContent='Tidak ada foto yang cocok dengan filter.'; return; }
-  
+
   const CHUNK_SIZE = 50;
   const startIdx = (part - 1) * CHUNK_SIZE;
   const chunk = fs.slice(startIdx, startIdx + CHUNK_SIZE);
-  
+
   if(!chunk.length) { xs.textContent = 'Bagian ini kosong.'; return; }
-  
+
   xs.textContent = `Memproses Bagian ${part}...`;
-  
+
   const cl=s=>(s||'Tanpa Kategori').replace(/[\\/:*?"<>|]/g,'_');
   const projName = cl(proj().name);
   const dateStr = iso(new Date());
-  
+
   const cn={};
   const files = chunk.sort((a,b)=>a.ts-b.ts).map(f=>{
-    const jb=cl(f.job), dir=S.exp==='job'?jb:S.exp==='date'?f.date:jb+'/'+f.date;
+    const jb=cl(f.job);
+    const dir = exp==='job' ? jb : exp==='date' ? f.date : jb+'/'+f.date;
     cn[dir]=(cn[dir]||0)+1;
-    return{name:dir+'/'+(S.exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',blob:f.blob};
+    return {
+      name: dir+'/'+(exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',
+      blob:f.blob
+    };
   });
 
   const nm = `${projName}_${dateStr}_Bagian${part}.zip`;
-  
+
   try {
     const b = await zip(files);
     const file = new File([b], nm, {type:'application/zip'});
-    
+
     let shared = false;
     if(navigator.canShare && navigator.canShare({files:[file]})){
       try {
@@ -882,10 +995,16 @@ async function doZip(part){
     }
 
     if (!shared) {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nm; a.click();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = nm;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
       xs.textContent = `✓ Bagian ${part} terunduh!`;
     }
-    
+
   } catch(err) {
     xs.textContent = 'Gagal menyimpan. Pastikan memori HP cukup.';
   }
@@ -910,6 +1029,7 @@ function initLazyLoad() {
 (async()=>{
   try{
     await open(); P=await all('p'); PH=await all('f');
+    if(!S.exp) S.exp='job-date';
     if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
   }catch(e){ db=null; const w=$('#warn'); w.style.display='block'; w.textContent='Penyimpanan HP gagal dimuat. Gunakan Safari.'; }
   render();
