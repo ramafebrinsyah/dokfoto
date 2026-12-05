@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <title>Dokumentasi Foto</title>
 <style>
 :root{
@@ -86,6 +87,16 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .photo.selected .check::after{content:'✓';color:#FFF;font-size:12px;font-weight:bold}
 .photo.selected img{opacity:0.7}
 
+/* Card Categories */
+.cat-card-container { display: flex; flex-direction: column; gap: 12px; padding: 0 20px; margin-bottom: 20px; }
+.cat-card { display: flex; align-items: center; justify-content: space-between; padding: 20px; border-radius: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); transition: transform 0.2s; position: relative; overflow: hidden; }
+.cat-card:active { transform: scale(0.98); }
+.cat-card-content { flex: 1; z-index: 2; }
+.cat-card h2 { font-size: 22px; font-weight: 800; margin-bottom: 8px; color: #1C1C1E; }
+.cat-card p { font-size: 13px; font-weight: 700; color: rgba(0,0,0,0.6); background: rgba(255,255,255,0.4); display: inline-block; padding: 4px 10px; border-radius: 10px; }
+.cat-card .plus-btn { width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,0.1); display: grid; place-items: center; color: #1C1C1E; z-index: 3; margin-left: 10px; }
+.cat-card .plus-btn svg { width: 20px; height: 20px; }
+
 /* Map */
 #map-container{height:calc(100vh - 250px);min-height:350px;margin:0 20px;border-radius:24px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.1);border:1px solid var(--glass-border);z-index:1}
 .leaflet-popup-content-wrapper{border-radius:16px;padding:4px;background:rgba(255,255,255,0.9);backdrop-filter:blur(10px);color:var(--text);border:1px solid var(--glass-border);box-shadow:0 10px 30px rgba(0,0,0,0.1)}
@@ -151,19 +162,32 @@ const I={
   calendar:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>`,
   map:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>`,
   download:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>`,
+  upload:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/></svg>`,
   close:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
   trash:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>`,
   folder:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>`,
   more:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg>`,
-  select:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`
+  select:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+  move:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>`
 };
 
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 
+const CARD_COLORS = [
+  'linear-gradient(135deg, #F5D0FE 0%, #E9D5FF 100%)', // Purple
+  'linear-gradient(135deg, #FEF08A 0%, #FDE047 100%)', // Yellow
+  'linear-gradient(135deg, #BFDBFE 0%, #93C5FD 100%)', // Blue
+  'linear-gradient(135deg, #FECDD3 0%, #FDA4AF 100%)', // Red/Pink
+  'linear-gradient(135deg, #BBF7D0 0%, #86EFAC 100%)', // Green
+  'linear-gradient(135deg, #FED7AA 0%, #FDBA74 100%)', // Orange
+  'linear-gradient(135deg, #99F6E4 0%, #5EEAD4 100%)'  // Teal
+];
+
 let db,P=[],PH=[],S={
   pid:null, tab:'gal', by:'date', view:'list', cm:new Date(),
-  flt:null, msg:'', selMode:false, selected:new Set()
+  flt:null, fltJob:null, msg:'', selMode:false, selected:new Set(),
+  uploadJob: ''
 },URLS={}, leafletMap=null;
 
 /* ---------- Database ---------- */
@@ -225,12 +249,12 @@ function render(){
   let actions='';
   if(S.tab==='gal'){
     actions=`<button class="icon-btn" onclick="toggleSelect()" style="${S.selMode?'background:var(--accent-bg);color:var(--accent)':''}">${S.selMode?I.close:I.select}</button>
-             <button class="icon-btn" onclick="S.view=S.view==='list'?'cal':'list';S.selMode=false;S.selected.clear();render()">${S.view==='list'?I.calendar:I.grid}</button>`;
+             <button class="icon-btn" onclick="S.view=S.view==='list'?'cal':'list';S.selMode=false;S.selected.clear();S.fltJob=null;render()">${S.view==='list'?I.calendar:I.grid}</button>`;
   }
 
   a.innerHTML=`
     <header class="appbar">
-      <button class="icon-btn" onclick="S.pid=null;S.selMode=false;S.selected.clear();render()">${I.back}</button>
+      <button class="icon-btn" onclick="S.pid=null;S.selMode=false;S.selected.clear();S.fltJob=null;render()">${I.back}</button>
       <div class="title-wrap">
         <h1>${S.tab==='up'?'Upload':S.tab==='gal'?'Galeri':S.tab==='map'?'Peta':'Export'}</h1>
         <p>${E(p.name)}</p>
@@ -240,14 +264,15 @@ function render(){
     <div id="c"></div>
     ${S.selMode ? '' : `
     <nav class="nav">
-      <button class="${S.tab==='gal'?'on':''}" onclick="S.tab='gal';render()">${I.grid}<span>Galeri</span></button>
+      <button class="${S.tab==='gal'?'on':''}" onclick="S.tab='gal';S.fltJob=null;render()">${I.grid}<span>Galeri</span></button>
       <button class="${S.tab==='map'?'on':''}" onclick="S.tab='map';render()">${I.map}<span>Peta</span></button>
-      <button class="fab" onclick="S.tab='up';render()">${I.plus}</button>
+      <button class="fab" onclick="S.tab='up';S.uploadJob='';render()">${I.plus}</button>
       <button class="${S.tab==='ex'?'on':''}" onclick="S.tab='ex';render()">${I.download}<span>Export</span></button>
     </nav>
     `}
-    <div class="float-actions ${S.selMode?'show':''}" style="padding:0 20px">
-      <button class="btn primary" onclick="deleteSelected()" style="background:var(--danger);box-shadow:0 4px 15px rgba(255,69,58,0.4)" id="del-btn">Hapus ${S.selected.size} Foto</button>
+    <div class="float-actions ${S.selMode?'show':''}" style="padding:0 20px; display:flex; gap:8px;">
+      <button class="btn" onclick="openMoveCategoryModal()" style="background:var(--accent-bg);color:var(--accent);flex:1;border-color:var(--accent-bg);"><span style="display:flex;justify-content:center;align-items:center;gap:6px;">${I.move} Pindah</span></button>
+      <button class="btn primary" onclick="deleteSelected()" style="background:var(--danger);box-shadow:0 4px 15px rgba(255,69,58,0.4);flex:2;" id="del-btn">Hapus ${S.selected.size} Foto</button>
     </div>
   `;
 
@@ -264,8 +289,10 @@ function home(a){
   a.innerHTML=`
     <header class="appbar">
       <div class="title-wrap"><h1>Proyek</h1><p>Dokumentasi lapangan</p></div>
+      <button class="icon-btn" onclick="$('#import-file').click()" title="Import Proyek">${I.upload}</button>
       <button class="icon-btn" onclick="openModal('new')">${I.plus}</button>
     </header>
+    <input type="file" id="import-file" accept=".zip" hidden onchange="importProject(this)">
     ${P.map(p=>`
       <div class="project-card" onclick="S.pid='${p.id}';S.tab='gal';render()">
         <span class="project-thumb">${I.folder}</span>
@@ -287,7 +314,13 @@ function openModal(type, id){
     setTimeout(()=>$('#np')?.focus(), 100);
   } else if(type==='edit'){
     const p = P.find(x=>x.id===id);
-    mc.innerHTML=`<div class="modal-title">Pengaturan Proyek</div><div class="stack"><input id="ep" value="${E(p.name)}" autocomplete="off"><button class="btn primary" onclick="saveP('${id}')">Simpan Perubahan</button><button class="btn danger" onclick="delP('${id}')">Hapus Proyek Ini</button><button class="btn" onclick="closeModal()">Batal</button></div>`;
+    mc.innerHTML=`<div class="modal-title">Pengaturan Proyek</div><div class="stack">
+      <input id="ep" value="${E(p.name)}" autocomplete="off">
+      <button class="btn primary" onclick="saveP('${id}')">Simpan Perubahan</button>
+      <button class="btn" onclick="exportProject('${id}')" style="background:var(--accent-bg);color:var(--accent);border-color:var(--accent-bg);">${I.download} Export Proyek (ZIP)</button>
+      <button class="btn danger" onclick="delP('${id}')">Hapus Proyek Ini</button>
+      <button class="btn" onclick="closeModal()">Batal</button>
+    </div>`;
   }
 }
 function closeModal(e){ if(e && e.target.id !== 'modal-bg') return; $('#modal-bg').classList.remove('show'); }
@@ -307,6 +340,83 @@ async function delP(id){
   await tx('p','readwrite',s=>s.delete(id));
   for(let f of pfs){ try{ await del('f',f.id); }catch(e){} }
   closeModal(); render();
+}
+
+/* ---------- Fitur Import / Export Proyek ---------- */
+async function exportProject(id) {
+  const p = P.find(x=>x.id===id);
+  if(!p) return;
+  const pfs = PH.filter(f=>f.pid===id);
+  
+  if(pfs.length === 0) {
+    if(!confirm('Proyek ini belum ada fotonya. Tetap export?')) return;
+  }
+
+  const zip = new JSZip();
+  // Simpan data proyek (tanpa foto untuk sementara)
+  zip.file('project.json', JSON.stringify({ project: p, photos: pfs.map(f => ({id: f.id, date: f.date, job: f.job, lat: f.lat, lng: f.lng, ts: f.ts})) }));
+
+  const folder = zip.folder('photos');
+  let count = 0;
+  for(let f of pfs) {
+    folder.file(f.id + '.jpg', f.blob);
+    count++;
+    if(count % 10 === 0) await new Promise(r=>setTimeout(r, 10)); // biar ga freeze
+  }
+
+  $('#modal-content').innerHTML = `<div class="modal-title">Memproses Export...</div><p style="text-align:center;color:var(--muted)">Membuat file ZIP. Harap tunggu.</p>`;
+  
+  try {
+    const content = await zip.generateAsync({type:"blob"});
+    const file = new File([content], `Backup_${p.name.replace(/[^a-z0-9]/gi, '_')}.zip`, {type:"application/zip"});
+    
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], title: 'Backup Proyek'});
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(content); a.download = file.name; a.click();
+    }
+    closeModal();
+  } catch(e) {
+    alert('Gagal membuat backup: ' + e.message);
+  }
+}
+
+async function importProject(input) {
+  const file = input.files[0];
+  input.value = '';
+  if(!file) return;
+  
+  try {
+    const zip = await JSZip.loadAsync(file);
+    const projFile = zip.file('project.json');
+    if(!projFile) throw new Error('File project.json tidak ditemukan. Pastikan ini file backup yang benar.');
+    
+    const data = JSON.parse(await projFile.async('string'));
+    const newProjId = uid(); // Buat ID baru agar tidak bentrok
+    const newProj = { ...data.project, id: newProjId, name: data.project.name + ' (Import)' };
+    
+    P.push(newProj);
+    await put('p', newProj);
+    
+    const photos = data.photos;
+    let count = 0;
+    for(let pMeta of photos) {
+      const imgFile = zip.file(`photos/${pMeta.id}.jpg`);
+      if(imgFile) {
+        const blob = await imgFile.async('blob');
+        const newPhoto = { ...pMeta, id: uid(), pid: newProjId, blob: blob };
+        PH.push(newPhoto);
+        await put('f', newPhoto);
+      }
+      count++;
+    }
+    
+    alert(`Berhasil mengimport proyek "${newProj.name}" dengan ${count} foto.`);
+    render();
+    
+  } catch(e) {
+    alert('Gagal import: ' + e.message);
+  }
 }
 
 /* ---------- Upload & Perbaikan Kualitas Foto ---------- */
@@ -330,7 +440,10 @@ function up(c){
     
     <div class="card stack" style="margin-top:20px">
       <label class="field-label">Pilih Kategori Saat Ini</label>
-      <select id="uj">${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}</select>
+      <select id="uj">
+        <option value="">Tanpa Kategori</option>
+        ${p.jobs.map(j=>`<option value="${E(j)}" ${S.uploadJob===j?'selected':''}>${E(j)}</option>`).join('')}
+      </select>
     </div>
 
     <div class="card stack" style="margin-top:20px">
@@ -368,13 +481,12 @@ function gps(){
   return new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(x=>r([x.coords.latitude,x.coords.longitude]),()=>r([null,null]),{timeout:5000,maximumAge:6e4}):r([null,null]));
 }
 
-// PERBAIKAN KUALITAS FOTO: Resolusi max 2560px, Kualitas 90%
 async function shrink(file){
   const b=await createImageBitmap(file,{imageOrientation:'from-image'});
-  const k=Math.min(1,2560/Math.max(b.width,b.height)); // Maksimal 2560px
+  const k=Math.min(1,2560/Math.max(b.width,b.height));
   const cv=document.createElement('canvas'); cv.width=b.width*k; cv.height=b.height*k;
   cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);
-  return new Promise(r=>cv.toBlob(r,'image/jpeg',0.90)); // Kualitas 90%
+  return new Promise(r=>cv.toBlob(r,'image/jpeg',0.90));
 }
 
 async function addF(inp, source){
@@ -435,14 +547,57 @@ function handlePhotoClick(id) {
 
 function gal(c){
   const fs=pf(), by=S.by;
-  const list=S.flt?fs.filter(f=>f.date===S.flt):fs;
+  let list = S.flt ? fs.filter(f=>f.date===S.flt) : fs;
+  if (S.fltJob) list = list.filter(f => (f.job || 'Tanpa Kategori') === S.fltJob);
+
   c.innerHTML=`
-    ${S.view==='list'?`<div class="segmented"><button class="${by==='date'?'on':''}" onclick="S.by='date';render()">Per tanggal</button><button class="${by==='job'?'on':''}" onclick="S.by='job';render()">Per jenis</button></div>`:''}
+    ${S.view==='list'?`<div class="segmented">
+      <button class="${by==='date'?'on':''}" onclick="S.by='date';S.fltJob=null;render()">Per tanggal</button>
+      <button class="${by==='job'?'on':''}" onclick="S.by='job';S.fltJob=null;render()">Per jenis</button>
+    </div>`:''}
+    
     ${S.view==='cal'?cal(fs):''}
-    ${S.flt?`<div style="text-align:center;margin-bottom:16px"><button class="btn" onclick="S.flt=null;render()" style="width:auto;padding:8px 16px;font-size:13px">Tampilkan Semua</button></div>`:''}
-    ${(S.view==='list'||S.flt)?groups(list,by):''}
+    
+    ${S.flt?`<div style="text-align:center;margin-bottom:16px"><button class="btn" onclick="S.flt=null;render()" style="width:auto;padding:8px 16px;font-size:13px">Tampilkan Semua Tanggal</button></div>`:''}
+    ${S.fltJob?`<div style="text-align:center;margin-bottom:16px"><button class="btn" onclick="S.fltJob=null;render()" style="width:auto;padding:8px 16px;font-size:13px">Kembali ke Kategori</button></div>`:''}
+    
+    ${(S.view==='list' && by==='job' && !S.fltJob) ? groupsCards(fs) : ''}
+    ${((S.view==='list' && by==='date') || S.flt || S.fltJob) ? groups(list,by) : ''}
+    
     ${!fs.length?empty(I.image,'Belum ada foto','Ketuk tombol + di bawah untuk menambahkan.'):''}
   `;
+}
+
+function groupsCards(fs) {
+  const g = {};
+  // Pastikan "Tanpa Kategori" selalu ada
+  g['Tanpa Kategori'] = [];
+  
+  fs.forEach(f=>{ 
+    const k = f.job || 'Tanpa Kategori'; 
+    (g[k] = g[k] || []).push(f); 
+  });
+
+  // Sort keys: Tanpa Kategori paling atas, sisanya alfabet
+  const sortedKeys = Object.keys(g).sort((a,b) => {
+    if(a === 'Tanpa Kategori') return -1;
+    if(b === 'Tanpa Kategori') return 1;
+    return a.localeCompare(b);
+  });
+
+  return `<div class="cat-card-container">
+    ${sortedKeys.map((k, i) => `
+      <div class="cat-card" style="background: ${CARD_COLORS[i % CARD_COLORS.length]}" onclick="S.fltJob='${k}';render()">
+        <div class="cat-card-content">
+          <h2>${E(k)}</h2>
+          <p>${g[k].length} Foto</p>
+        </div>
+        <button class="plus-btn" onclick="event.stopPropagation(); S.tab='up'; S.uploadJob='${k==='Tanpa Kategori'?'':k}'; render();">
+          ${I.plus}
+        </button>
+      </div>
+    `).join('')}
+  </div>`;
 }
 
 function groups(list,by){
@@ -467,7 +622,7 @@ function cal(fs){
   let h=`<div class="calendar-head" style="display:flex;justify-content:space-between;align-items:center;margin:10px 20px 16px"><button class="icon-btn" onclick="S.cm=new Date(${y},${mo-1},1);render()">${I.back}</button><h2 style="font-size:22px;font-weight:800">${BLN[mo]} ${y}</h2><button class="icon-btn" onclick="S.cm=new Date(${y},${mo+1},1);render()" style="transform:rotate(180deg)">${I.back}</button></div><div class="calendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:0 20px">${HARI.map(x=>`<div style="text-align:center;font-size:11px;color:var(--muted);font-weight:700">${x.slice(0,3)}</div>`).join('')}${'<div></div>'.repeat(first)}`;
   for(let d=1;d<=n;d++){
     const k=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'), photos=fs.filter(x=>x.date===k);
-    h+=`<button onclick="${photos.length?`S.flt='${k}';S.view='list';render()`:''}" style="aspect-ratio:1;border-radius:50%;background:${photos.length?'var(--accent-bg)':'transparent'};color:${photos.length?'var(--accent)':'var(--text)'};font-weight:700;display:flex;align-items:center;justify-content:center;position:relative;${k===iso(new Date())?'border:2px solid var(--accent)':''}">${photos.length?`<img src="${url(photos[0])}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;opacity:0.5">`:''}<span style="position:relative;z-index:1;">${d}</span></button>`;
+    h+=`<button onclick="${photos.length?`S.flt='${k}';S.view='list';S.by='date';render()`:''}" style="aspect-ratio:1;border-radius:50%;background:${photos.length?'var(--accent-bg)':'transparent'};color:${photos.length?'var(--accent)':'var(--text)'};font-weight:700;display:flex;align-items:center;justify-content:center;position:relative;${k===iso(new Date())?'border:2px solid var(--accent)':''}">${photos.length?`<img src="${url(photos[0])}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;opacity:0.5">`:''}<span style="position:relative;z-index:1;">${d}</span></button>`;
   }
   return h+'</div>';
 }
@@ -475,7 +630,7 @@ function view(id){
   if(S.selMode) return;
   const f=PH.find(x=>x.id===id); if(!f)return;
   const v=$('#vw'); v.style.display='flex';
-  v.innerHTML=`<div class="viewer-bar"><div style="flex:1"><b>${E(f.job||'Foto')}</b><span>${lbl(f.date)}</span></div><button class="icon-btn" onclick="delSingle('${id}')" style="background:rgba(255,255,255,0.2);color:#FFF">${I.trash}</button><button class="icon-btn" onclick="$('#vw').style.display='none'" style="background:rgba(255,255,255,0.2);color:#FFF">${I.close}</button></div><img src="${url(f)}">`;
+  v.innerHTML=`<div class="viewer-bar"><div style="flex:1"><b>${E(f.job||'Tanpa Kategori')}</b><span>${lbl(f.date)}</span></div><button class="icon-btn" onclick="delSingle('${id}')" style="background:rgba(255,255,255,0.2);color:#FFF">${I.trash}</button><button class="icon-btn" onclick="$('#vw').style.display='none'" style="background:rgba(255,255,255,0.2);color:#FFF">${I.close}</button></div><img src="${url(f)}">`;
 }
 async function delSingle(id){
   if(!confirm('Hapus foto ini?'))return;
@@ -492,6 +647,44 @@ async function deleteSelected(){
   }
   S.selMode = false; 
   S.selected.clear(); 
+  render();
+}
+
+function openMoveCategoryModal() {
+  if(!S.selected.size) { alert('Pilih foto terlebih dahulu.'); return; }
+  const p = proj();
+  const bg=$('#modal-bg'), mc=$('#modal-content');
+  bg.classList.add('show');
+  
+  mc.innerHTML = `
+    <div class="modal-title">Pindah Kategori</div>
+    <p style="text-align:center;font-size:14px;color:var(--muted);margin-bottom:16px;">Pindahkan ${S.selected.size} foto ke:</p>
+    <div class="stack">
+      <select id="move-cat-select">
+        <option value="">Tanpa Kategori</option>
+        ${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}
+      </select>
+      <button class="btn primary" onclick="moveSelectedCategory()">Pindahkan</button>
+      <button class="btn" onclick="closeModal()">Batal</button>
+    </div>
+  `;
+}
+
+async function moveSelectedCategory() {
+  const newJob = $('#move-cat-select').value;
+  if(!S.selected.size) return;
+  
+  for(let id of S.selected) {
+    const f = PH.find(x => x.id === id);
+    if(f) {
+      f.job = newJob;
+      await put('f', f);
+    }
+  }
+  
+  closeModal();
+  S.selMode = false;
+  S.selected.clear();
   render();
 }
 
@@ -543,7 +736,7 @@ function map(c){
       
       const popupContent = `
         <img src="${url(f)}" class="popup-img" onclick="view('${f.id}')" style="cursor:pointer">
-        <div class="popup-title">${E(f.job || 'Foto')}</div>
+        <div class="popup-title">${E(f.job || 'Tanpa Kategori')}</div>
         <div class="popup-meta">${lbl(f.date)}</div>
       `;
       
@@ -559,7 +752,7 @@ function map(c){
 function ex(c){
   const p=proj();
   const totalFoto = pf().length;
-  const chunks = Math.ceil(totalFoto / 50); // Batas 50 foto per ZIP
+  const chunks = Math.ceil(totalFoto / 50);
   
   let buttonsHtml = '';
   if(totalFoto > 0) {
@@ -582,7 +775,7 @@ function ex(c){
     
     <div class="card stack">
       <label class="field-label">Filter Jenis (Opsional)</label>
-      <select id="xj"><option value="">Semua jenis</option>${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}</select>
+      <select id="xj"><option value="">Semua jenis</option><option value="">Tanpa Kategori</option>${p.jobs.map(j=>`<option value="${E(j)}">${E(j)}</option>`).join('')}</select>
       
       <label class="field-label" style="margin-top:8px">Rentang Tanggal (Opsional)</label>
       <div style="display:flex;gap:10px">
@@ -650,7 +843,7 @@ async function doZip(part){
   
   xs.textContent = `Memproses Bagian ${part}...`;
   
-  const cl=s=>(s||'Tanpa jenis').replace(/[\\/:*?"<>|]/g,'_');
+  const cl=s=>(s||'Tanpa Kategori').replace(/[\\/:*?"<>|]/g,'_');
   const projName = cl(proj().name);
   const dateStr = iso(new Date());
   
@@ -674,28 +867,17 @@ async function doZip(part){
         shared = true;
         xs.textContent = `✓ Bagian ${part} berhasil dibagikan!`;
       } catch (shareErr) {
-        if(shareErr.name === 'AbortError') { 
-          xs.textContent = 'Dibatalkan.'; 
-          return; 
-        }
-        console.warn("Share API gagal, beralih ke download langsung", shareErr);
+        if(shareErr.name === 'AbortError') { xs.textContent = 'Dibatalkan.'; return; }
         shared = false;
       }
     }
 
     if (!shared) {
-      const a = document.createElement('a'); 
-      a.href = URL.createObjectURL(b); 
-      a.download = nm; 
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      xs.textContent = `✓ Bagian ${part} terunduh! Cek folder "Download" di HP.`;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nm; a.click();
+      xs.textContent = `✓ Bagian ${part} terunduh!`;
     }
     
   } catch(err) {
-    console.error(err);
     xs.textContent = 'Gagal menyimpan. Pastikan memori HP cukup.';
   }
 }
