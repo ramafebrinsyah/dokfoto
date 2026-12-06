@@ -8,7 +8,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <title>Dokumentasi Foto</title>
 <style>
 :root{
@@ -41,7 +40,6 @@ button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer}
 h1,h2,p{margin:0}
 
-/* Header & Layout */
 .appbar{display:flex;align-items:center;gap:12px;padding:calc(20px + env(safe-area-inset-top)) 20px 12px}
 .title-wrap{flex:1;min-width:0}
 .title-wrap h1{font-size:32px;line-height:1.1;letter-spacing:-.04em;font-weight:800;color:#1C1C1E}
@@ -58,14 +56,12 @@ input:focus,select:focus{background:#FFF;border-color:var(--accent);box-shadow:0
 input[type=date]{-webkit-appearance:none;display:block;width:100%;min-height:46px;line-height:normal}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 
-/* Buttons */
 .btn{background:var(--glass-bg);border:1px solid var(--glass-border);box-shadow:0 4px 12px rgba(0,0,0,0.05), var(--glass-highlight);color:var(--text);border-radius:16px;padding:14px 16px;font-weight:700;width:100%;transition:transform .15s ease,background .2s;backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
 .btn:active{transform:scale(.97);background:rgba(255,255,255,0.7)}
 .btn.primary{background:var(--accent);border-color:var(--accent);box-shadow:0 4px 15px var(--accent-bg);color:#FFF}
 .btn.danger{background:rgba(255,59,48,0.15);border-color:rgba(255,59,48,0.3);color:var(--danger)}
 .btn:disabled{opacity:.6}
 
-/* Home Project */
 .project-card{display:flex;align-items:center;gap:16px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);box-shadow:0 8px 32px rgba(0,0,0,0.06), var(--glass-highlight);border-radius:24px;padding:16px;margin:0 20px 12px;text-align:left;width:calc(100% - 40px);position:relative;transition:transform 0.2s}
 .project-card:active{transform:scale(0.98)}
 .project-thumb{width:52px;height:52px;border-radius:16px;background:var(--accent-bg);display:grid;place-items:center;color:var(--accent);flex:0 0 auto}
@@ -75,7 +71,6 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .project-meta span{display:block;font-size:13px;color:var(--muted)}
 .more-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,0.4);color:var(--text)}
 
-/* Gallery */
 .segmented{display:flex;background:rgba(255,255,255,0.4);border:1px solid var(--glass-border);border-radius:16px;padding:4px;margin:0 20px 16px;backdrop-filter:blur(10px)}
 .segmented button{flex:1;padding:10px 8px;border-radius:12px;font-size:14px;font-weight:700;color:var(--muted);white-space:nowrap;transition:all 0.2s}
 .segmented button.on{background:#FFF;color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,0.05)}
@@ -88,7 +83,6 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .photo.selected .check::after{content:'✓';color:#FFF;font-size:12px;font-weight:bold}
 .photo.selected img{opacity:0.7}
 
-/* Card Categories */
 .cat-card-container { display: flex; flex-direction: column; gap: 12px; padding: 0 20px; margin-bottom: 20px; }
 .cat-card { display: flex; align-items: center; justify-content: space-between; padding: 20px; border-radius: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); transition: transform 0.2s; position: relative; overflow: hidden; }
 .cat-card:active { transform: scale(0.98); }
@@ -98,7 +92,6 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .cat-card .plus-btn { width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,0.1); display: grid; place-items: center; color: #1C1C1E; z-index: 3; margin-left: 10px; }
 .cat-card .plus-btn svg { width: 20px; height: 20px; }
 
-/* Map */
 #map-container{height:calc(100vh - 250px);min-height:350px;margin:0 20px;border-radius:24px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.1);border:1px solid var(--glass-border);z-index:1}
 .leaflet-popup-content-wrapper{border-radius:16px;padding:4px;background:rgba(255,255,255,0.9);backdrop-filter:blur(10px);color:var(--text);border:1px solid var(--glass-border);box-shadow:0 10px 30px rgba(0,0,0,0.1)}
 .leaflet-popup-tip{background:rgba(255,255,255,0.9)}
@@ -107,7 +100,6 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .popup-meta{font-size:11px;color:var(--muted);margin-bottom:4px}
 .popup-title{font-size:13px;font-weight:700;color:var(--text)}
 
-/* Nav & Modals */
 .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:6px;padding:8px;background:var(--nav-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);border-radius:999px;box-shadow:0 10px 40px rgba(0,0,0,0.1), var(--glass-highlight);z-index:8}
 .nav button{width:60px;height:48px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);font-size:10px;font-weight:700;transition:all 0.2s}
 .nav button.on{background:#FFF;color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,0.05)}
@@ -126,12 +118,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .modal-bg.show .modal{transform:translateY(0)}
 .modal-title{font-size:20px;font-weight:800;margin-bottom:20px;text-align:center}
 
-/* Float Actions */
 .float-actions{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;gap:10px;z-index:15;width:calc(100% - 40px);max-width:520px}
 .float-actions.show{display:flex}
 .warn{display:none;background:var(--danger);color:#FFF;padding:12px 16px;font-size:13px;text-align:center;font-weight:600}
 
-/* Upload Styles */
 .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .upload-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px 10px; border-radius: 16px; background: #FFF; color: var(--text); font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.05); transition: transform 0.2s; }
 .upload-btn:active { transform: scale(0.96); }
@@ -186,10 +176,22 @@ const CARD_COLORS = [
   'linear-gradient(135deg, #99F6E4 0%, #5EEAD4 100%)'
 ];
 
+const QUALITY_PRESETS = {
+  hemat:    { max: 1600, q: 0.78, label: 'Hemat',    desc: '1600 px · q78' },
+  balanced: { max: 2048, q: 0.82, label: 'Seimbang', desc: '2048 px · q82' },
+  high:     { max: 2560, q: 0.88, label: 'Tinggi',   desc: '2560 px · q88' }
+};
+
+const EXPORT_QUALITY = {
+  original: { label: 'Apa adanya', desc: 'Tidak kompres ulang', max: null, q: null },
+  wa:       { label: 'Setara WA HD', desc: '2048 px · q75', max: 2048, q: 0.75 },
+  hemat:    { label: 'Hemat', desc: '1600 px · q70', max: 1600, q: 0.70 }
+};
+
 let db,P=[],PH=[],S={
   pid:null, tab:'gal', by:'date', view:'list', cm:new Date(),
   flt:null, fltJob:null, msg:'', selMode:false, selected:new Set(),
-  uploadJob:'', exp:'job-date'
+  uploadJob:'', exp:'job-date', upQ:'balanced', expQ:'original'
 },URLS={}, leafletMap=null;
 
 /* ---------- Database ---------- */
@@ -220,6 +222,29 @@ const iso=d=>{
   if(!(d instanceof Date)) d = new Date(d);
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 };
+
+async function sha256Blob(blob) {
+  try {
+    if (!crypto.subtle) throw new Error('no subtle');
+    const buf = await blob.arrayBuffer();
+    const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+    return [...new Uint8Array(hashBuf)]
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  } catch(e) {
+    return 'fallback:' + blob.size + ':' + (blob.lastModified || 0);
+  }
+}
+
+function findDuplicate({ pid, size, hash, date, job }) {
+  return PH.find(f => {
+    if (!f || f.pid !== pid) return false;
+    if (f.hash && hash && f.hash === hash) return true;
+    if (!f.hash && f.size && size && f.size === size &&
+        f.date === date && (f.job || '') === (job || '')) return true;
+    return false;
+  });
+}
 
 function lbl(k){
   const d=new Date(k+'T00:00');
@@ -347,6 +372,25 @@ async function delP(id){
   closeModal(); render();
 }
 
+/* ---------- Helper ZIP & Import ---------- */
+function jsonBlob(obj){
+  return new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'});
+}
+function loadScript(src){
+  return new Promise((ok,no)=>{
+    const s=document.createElement('script');
+    s.src=src;
+    s.onload=ok;
+    s.onerror=no;
+    document.head.appendChild(s);
+  });
+}
+async function ensureJSZip(){
+  if(window.JSZip) return;
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  if(!window.JSZip) throw new Error('JSZip gagal dimuat. Periksa koneksi internet.');
+}
+
 /* ---------- Fitur Import / Export Proyek ---------- */
 async function exportProject(id) {
   const p = P.find(x=>x.id===id);
@@ -357,24 +401,56 @@ async function exportProject(id) {
     if(!confirm('Proyek ini belum ada fotonya. Tetap export?')) return;
   }
 
-  const zip = new JSZip();
-  zip.file('project.json', JSON.stringify({ project: p, photos: pfs.map(f => ({id: f.id, date: f.date, job: f.job, lat: f.lat, lng: f.lng, ts: f.ts})) }));
+  const totalBytes = pfs.reduce((a,f)=>a + (f.blob ? f.blob.size : 0), 0);
 
-  const folder = zip.folder('photos');
-  let count = 0;
-  for(let f of pfs) {
-    folder.file(f.id + '.jpg', f.blob);
-    count++;
-    if(count % 10 === 0) await new Promise(r=>setTimeout(r, 10));
+  if (totalBytes > 300 * 1024 * 1024) {
+    alert('Proyek terlalu besar untuk diexport sekaligus (>300 MB). Hapus sebagian foto atau export per bagian.');
+    return;
   }
 
-  $('#modal-content').innerHTML = `<div class="modal-title">Memproses Export...</div><p style="text-align:center;color:var(--muted)">Membuat file ZIP. Harap tunggu.</p>`;
+  if (totalBytes > 120 * 1024 * 1024) {
+    if(!confirm(`Ukuran proyek cukup besar (${(totalBytes/1048576).toFixed(1)} MB). Proses export bisa lambat dan memakan memori. Lanjutkan?`)) return;
+  }
+
+  const mc = $('#modal-content');
+  if (mc) {
+    mc.innerHTML = `<div class="modal-title">Menyiapkan Export...</div>
+      <p style="text-align:center;color:var(--muted)">Membuat file ZIP. Jangan tutup halaman ini.</p>`;
+  }
+
+  await new Promise(r=>setTimeout(r, 80));
 
   try {
-    const content = await zip.generateAsync({type:"blob"});
-    const file = new File([content], `Backup_${p.name.replace(/[^a-z0-9]/gi, '_')}.zip`, {type:"application/zip"});
+    const photoMeta = pfs.map(({blob, ...rest}) => rest);
+    const meta = {
+      app: 'dokfoto',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      project: p,
+      photos: photoMeta
+    };
 
-    if(navigator.canShare && navigator.canShare({files:[file]})){
+    const files = [
+      { name: 'project.json', blob: jsonBlob({ project: p, photos: photoMeta }) },
+      { name: 'metadata.json', blob: jsonBlob(meta) }
+    ];
+
+    let done = 0;
+    for (const f of pfs) {
+      files.push({ name: `photos/${f.id}.jpg`, blob: f.blob });
+      done++;
+      if (mc && done % 5 === 0) {
+        mc.innerHTML = `<div class="modal-title">Menyiapkan Export...</div>
+          <p style="text-align:center;color:var(--muted)">${done}/${pfs.length} foto diproses.</p>`;
+      }
+      await new Promise(r=>setTimeout(r, 0));
+    }
+
+    const content = await zip(files);
+    const safeName = p.name.replace(/[^a-z0-9]/gi, '_');
+    const file = new File([content], `Backup_${safeName}.zip`, {type:'application/zip'});
+
+    if (navigator.canShare && navigator.canShare({files:[file]})) {
       await navigator.share({files:[file], title: 'Backup Proyek'});
     } else {
       const a = document.createElement('a');
@@ -383,8 +459,9 @@ async function exportProject(id) {
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
     }
+
     closeModal();
   } catch(e) {
     alert('Gagal membuat backup: ' + e.message);
@@ -397,8 +474,9 @@ async function importProject(input) {
   if(!file) return;
 
   try {
-    const zip = await JSZip.loadAsync(file);
-    const projFile = zip.file('project.json');
+    await ensureJSZip();
+    const zipFile = await JSZip.loadAsync(file);
+    const projFile = zipFile.file('project.json');
     if(!projFile) throw new Error('File project.json tidak ditemukan.');
 
     const data = JSON.parse(await projFile.async('string'));
@@ -411,7 +489,7 @@ async function importProject(input) {
     const photos = data.photos || [];
     let count = 0;
     for(let pMeta of photos) {
-      const imgFile = zip.file(`photos/${pMeta.id}.jpg`);
+      const imgFile = zipFile.file(`photos/${pMeta.id}.jpg`);
       if(imgFile) {
         const blob = await imgFile.async('blob');
         const newPhoto = { ...pMeta, id: uid(), pid: newProjId, blob: blob };
@@ -429,9 +507,11 @@ async function importProject(input) {
   }
 }
 
-/* ---------- Upload & Perbaikan Kualitas Foto ---------- */
+/* ---------- Upload ---------- */
 function up(c){
   const p=proj();
+  const preset = QUALITY_PRESETS[S.upQ] || QUALITY_PRESETS.balanced;
+
   c.innerHTML=`
     <div class="card stack">
       <p style="font-size:13px;color:var(--muted);margin-bottom:8px;font-weight:600;">Pilih metode unggah. Tanggal & Peta dibaca otomatis dari EXIF.</p>
@@ -447,6 +527,20 @@ function up(c){
 
     <input type="file" id="fg" accept="image/*" multiple hidden onchange="addF(this, 'gallery')">
     <input type="file" id="fc" accept="image/*" capture="environment" hidden onchange="addF(this, 'camera')">
+
+    <div class="card stack" style="margin-top:20px">
+      <label class="field-label">Kualitas Simpan</label>
+      <div class="segmented" style="margin:0">
+        ${Object.entries(QUALITY_PRESETS).map(([k,v])=>`
+          <button class="${S.upQ===k?'on':''}" onclick="S.upQ='${k}';render()">
+            ${v.label}
+          </button>
+        `).join('')}
+      </div>
+      <p style="font-size:11px;color:var(--muted);text-align:center">
+        ${preset.desc} · ${preset.label}
+      </p>
+    </div>
 
     <div class="card stack" style="margin-top:20px">
       <label class="field-label">Pilih Kategori Saat Ini</label>
@@ -491,18 +585,41 @@ function gps(){
   return new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(x=>r([x.coords.latitude,x.coords.longitude]),()=>r([null,null]),{timeout:5000,maximumAge:6e4}):r([null,null]));
 }
 
-async function shrink(file){
-  const b=await createImageBitmap(file,{imageOrientation:'from-image'});
-  const k=Math.min(1,2560/Math.max(b.width,b.height));
-  const cv=document.createElement('canvas'); cv.width=b.width*k; cv.height=b.height*k;
-  cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);
-  return new Promise(r=>cv.toBlob(r,'image/jpeg',0.90));
+async function shrink(file, preset){
+  const originalSize = file.size;
+  const originalHash = await sha256Blob(file);
+
+  const b = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, preset.max / Math.max(b.width, b.height));
+  const cv = document.createElement('canvas');
+  cv.width = b.width * k;
+  cv.height = b.height * k;
+  cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height);
+
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', preset.q));
+  return { blob, originalSize, originalHash };
+}
+
+async function recompressBlob(blob, preset) {
+  const b = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+  const k = Math.min(1, preset.max / Math.max(b.width, b.height));
+  const cv = document.createElement('canvas');
+  cv.width = b.width * k;
+  cv.height = b.height * k;
+  cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height);
+  return await new Promise(r => cv.toBlob(r, 'image/jpeg', preset.q));
 }
 
 async function addF(inp, source){
   const fs=[...inp.files]; inp.value='';
   if(!fs.length)return;
-  const uj=$('#uj'); let n=0;
+
+  const uj=$('#uj');
+  const job = uj ? uj.value : '';
+  const preset = QUALITY_PRESETS[S.upQ] || QUALITY_PRESETS.balanced;
+
+  let n=0, saved=0, skipped=0;
+
   try{
     for(const f of fs){
       S.msg=`Memproses ${++n}/${fs.length}…`; render();
@@ -524,11 +641,40 @@ async function addF(inp, source){
         lat = null; lng = null;
       }
 
-      const r={ id:uid(), pid:S.pid, date:d, job:uj?uj.value:'', lat, lng, ts:Date.now()+n, blob:await shrink(f) };
+      const { blob, originalSize, originalHash } = await shrink(f, preset);
+
+      const dup = findDuplicate({
+        pid: S.pid,
+        size: originalSize,
+        hash: originalHash,
+        date: d,
+        job
+      });
+
+      if (dup) {
+        skipped++;
+        continue;
+      }
+
+      const r={
+        id:uid(), pid:S.pid, date:d, job,
+        lat, lng, ts:Date.now()+n,
+        size: originalSize,
+        hash: originalHash,
+        blob
+      };
+
       PH.push(r); await put('f',r);
+      saved++;
     }
-  }catch(e){ S.msg='Gagal memproses. Memori penuh?'; render(); return; }
-  S.msg=`✓ ${fs.length} foto tersimpan`; render();
+  }catch(e){
+    S.msg='Gagal memproses. Memori penuh?'; render(); return;
+  }
+
+  S.msg = skipped > 0
+    ? `✓ ${saved} foto tersimpan · ${skipped} duplikat dilewati`
+    : `✓ ${saved} foto tersimpan`;
+  render();
 }
 
 /* ---------- Galeri ---------- */
@@ -673,12 +819,14 @@ function cal(fs){
   }
   return h+'</div>';
 }
+
 function view(id){
   if(S.selMode) return;
   const f=PH.find(x=>x.id===id); if(!f)return;
   const v=$('#vw'); v.style.display='flex';
   v.innerHTML=`<div class="viewer-bar"><div style="flex:1"><b>${E(f.job||'Tanpa Kategori')}</b><span>${lbl(f.date)}</span></div><button class="icon-btn" onclick="delSingle('${id}')" style="background:rgba(255,255,255,0.2);color:#FFF">${I.trash}</button><button class="icon-btn" onclick="$('#vw').style.display='none'" style="background:rgba(255,255,255,0.2);color:#FFF">${I.close}</button></div><img src="${url(f)}">`;
 }
+
 async function delSingle(id){
   if(!confirm('Hapus foto ini?'))return;
   PH=PH.filter(f=>f.id!==id); try{await del('f',id)}catch(e){}
@@ -799,7 +947,7 @@ async function moveSelectedCategory(ev) {
   }
 }
 
-/* ---------- PETA SATELIT (LEAFLET) ---------- */
+/* ---------- PETA SATELIT ---------- */
 function map(c){
   const fs=pf().filter(f=>f.lat!=null && f.lng!=null);
   const no=pf().length-fs.length;
@@ -859,13 +1007,14 @@ function map(c){
   }, 50);
 }
 
-/* ---------- Export (Manual 50 Foto) ---------- */
+/* ---------- Export Foto ---------- */
 function ex(c){
   const p=proj();
   const totalFoto = pf().length;
   const chunks = Math.ceil(totalFoto / 50);
   const exp = S.exp || 'job-date';
   S.exp = exp;
+  const eq = EXPORT_QUALITY[S.expQ] || EXPORT_QUALITY.original;
 
   let buttonsHtml = '';
   if(totalFoto > 0) {
@@ -882,6 +1031,19 @@ function ex(c){
 
   c.innerHTML=`
     <h2 style="font-size:18px;font-weight:800;margin:0 20px 16px">Ekspor Lokal (ZIP)</h2>
+
+    <div class="card stack">
+      <label class="field-label">Kualitas Export</label>
+      <div class="segmented" style="margin:0;flex-direction:column">
+        ${Object.entries(EXPORT_QUALITY).map(([k,v])=>`
+          <button class="${S.expQ===k?'on':''}" onclick="S.expQ='${k}';render()" style="text-align:left;padding:12px">
+            <b>${v.label}</b><br><span style="font-size:11px;color:var(--muted)">${v.desc}</span>
+          </button>
+        `).join('')}
+      </div>
+      <p style="font-size:11px;color:var(--muted);text-align:center">${eq.desc}</p>
+    </div>
+
     <div class="segmented" style="flex-direction:column">
       ${[['job','Folder Jenis Pekerjaan'],['date','Folder Tanggal'],['job-date','Jenis › Tanggal']].map(([k,t])=>`<button class="${exp===k?'on':''}" onclick="S.exp='${k}';render()" style="text-align:left;padding:14px">${t}</button>`).join('')}
     </div>
@@ -915,24 +1077,45 @@ const crc=u=>{let c=~0;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);retu
 
 async function zip(files){
   const en=new TextEncoder(),out=[],cd=[];let off=0;
+
   for(const f of files){
     const nm=en.encode(f.name);
     const d=new Uint8Array(await f.blob.arrayBuffer());
     const c=crc(d);
+
     const h=new DataView(new ArrayBuffer(30));
-    [[0,0x04034b50,4],[4,20,2],[6,0x800,2],[8,0,2],[10,0,2],[12,0x21,2],[14,c,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,s])=>s==4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    [[0,0x04034b50,4],[4,20,2],[6,0x800,2],[8,0,2],[10,0,2],[12,0x21,2],[14,c,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2],[28,0,2]]
+      .forEach(([o,v,s])=>s==4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+
     out.push(h.buffer,nm,d);
+
     const e=new DataView(new ArrayBuffer(46));
-    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x800,2],[10,0,2],[12,0,2],[14,0x21,2],[16,c,4],[20,d.length,4],[24,d.length,4],[28,nm.length,2],[42,off,4]].forEach(([o,v,s])=>s==4?e.setUint32(o,v,true):e.setUint16(o,v,true));
-    cd.push(e.buffer,nm);off+=30+nm.length+d.length;
+    [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x800,2],[10,0,2],[12,0,2],[14,0x21,2],[16,c,4],[20,d.length,4],[24,d.length,4],[28,nm.length,2],[42,off,4]]
+      .forEach(([o,v,s])=>s==4?e.setUint32(o,v,true):e.setUint16(o,v,true));
+
+    cd.push(e.buffer,nm);
+    off+=30+nm.length+d.length;
   }
+
   const cs=cd.reduce((a,b)=>a+b.byteLength,0),z=new DataView(new ArrayBuffer(22));
-  z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+  z.setUint32(0,0x06054b50,true);
+  z.setUint16(8,files.length,true);
+  z.setUint16(10,files.length,true);
+  z.setUint32(12,cs,true);
+  z.setUint32(16,off,true);
 
   const blob = new Blob([...out,...cd,z.buffer],{type:'application/zip'});
   out.length = 0;
   cd.length = 0;
   return blob;
+}
+
+async function exportBlobFor(f, mode){
+  if(mode === 'original') return f.blob;
+  const preset = mode === 'wa'
+    ? { max: 2048, q: 0.75 }
+    : { max: 1600, q: 0.70 };
+  return await recompressBlob(f.blob, preset);
 }
 
 async function doZip(part){
@@ -941,6 +1124,7 @@ async function doZip(part){
   const d2=$('#xd2').value;
   const xs=$('#xs');
   const exp = S.exp || 'job-date';
+  const expQ = S.expQ || 'original';
 
   let fs=pf().filter(f=>{
     let matchJ = !j || (j === '__none__' ? !f.job : f.job === j);
@@ -966,15 +1150,22 @@ async function doZip(part){
   const dateStr = iso(new Date());
 
   const cn={};
-  const files = chunk.sort((a,b)=>a.ts-b.ts).map(f=>{
+  const files = [];
+
+  let done = 0;
+  for (const f of chunk.sort((a,b)=>a.ts-b.ts)) {
+    const blob = await exportBlobFor(f, expQ);
     const jb=cl(f.job);
     const dir = exp==='job' ? jb : exp==='date' ? f.date : jb+'/'+f.date;
     cn[dir]=(cn[dir]||0)+1;
-    return {
+    files.push({
       name: dir+'/'+(exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',
-      blob:f.blob
-    };
-  });
+      blob
+    });
+    done++;
+    if (done % 5 === 0) xs.textContent = `Memproses ${done}/${chunk.length}...`;
+    await new Promise(r=>setTimeout(r, 0));
+  }
 
   const nm = `${projName}_${dateStr}_Bagian${part}.zip`;
 
@@ -1028,10 +1219,19 @@ function initLazyLoad() {
 /* ---------- Init ---------- */
 (async()=>{
   try{
-    await open(); P=await all('p'); PH=await all('f');
+    await open();
+    P=await all('p');
+    PH=await all('f');
     if(!S.exp) S.exp='job-date';
+    if(!S.upQ) S.upQ='balanced';
+    if(!S.expQ) S.expQ='original';
     if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
-  }catch(e){ db=null; const w=$('#warn'); w.style.display='block'; w.textContent='Penyimpanan HP gagal dimuat. Gunakan Safari.'; }
+  }catch(e){
+    db=null;
+    const w=$('#warn');
+    w.style.display='block';
+    w.textContent='Penyimpanan HP gagal dimuat. Gunakan Safari.';
+  }
   render();
 })();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
