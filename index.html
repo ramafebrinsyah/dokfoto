@@ -495,35 +495,68 @@ async function importProject(input) {
   try {
     await ensureJSZip();
 
+    // Kelompokkan ZIP berdasarkan ID proyek aslinya
+    const groups = {}; 
+
     for (const file of files) {
       const zipFile = await JSZip.loadAsync(file);
       const projFile = zipFile.file('project.json');
       if(!projFile) throw new Error(`File project.json tidak ditemukan di ${file.name}.`);
 
       const data = JSON.parse(await projFile.async('string'));
-      const newProjId = uid();
-      
-      // Cek apakah ini bagian dari proyek yang sama atau proyek baru
-      const newProj = { ...data.project, id: newProjId, name: data.project.name + ' (Import)' };
+      const key = data.project.id || data.project.name;
 
-      P.push(newProj);
-      await put('p', newProj);
+      if (!groups[key]) {
+        groups[key] = {
+          project: data.project,
+          photos: []
+        };
+      }
 
       const photos = data.photos || [];
-      let count = 0;
-      for(let pMeta of photos) {
+      for (let pMeta of photos) {
         const imgFile = zipFile.file(`photos/${pMeta.id}.jpg`);
-        if(imgFile) {
-          const blob = await imgFile.async('blob');
-          const newPhoto = { ...pMeta, id: uid(), pid: newProjId, blob: blob };
-          PH.push(newPhoto);
-          await put('f', newPhoto);
-          count++;
+        if (imgFile) {
+          groups[key].photos.push({ pMeta, imgFile });
         }
       }
     }
 
-    alert(`Berhasil mengimport ${files.length} file ZIP proyek.`);
+    let totalProjects = 0;
+    let totalPhotos = 0;
+
+    // Proses setiap kelompok menjadi satu proyek
+    for (const key in groups) {
+      const group = groups[key];
+      const newProjId = uid();
+      const newProj = {
+        ...group.project,
+        id: newProjId,
+        name: group.project.name + ' (Import)'
+      };
+
+      P.push(newProj);
+      await put('p', newProj);
+      totalProjects++;
+
+      const importedPhotoIds = new Set();
+
+      for (let item of group.photos) {
+        const { pMeta, imgFile } = item;
+        
+        // Cegah foto dobel kalau ZIP yang sama tidak sengaja di-import 2x
+        if (importedPhotoIds.has(pMeta.id)) continue; 
+        importedPhotoIds.add(pMeta.id);
+
+        const blob = await imgFile.async('blob');
+        const newPhoto = { ...pMeta, id: uid(), pid: newProjId, blob: blob };
+        PH.push(newPhoto);
+        await put('f', newPhoto);
+        totalPhotos++;
+      }
+    }
+
+    alert(`Berhasil mengimport ${totalProjects} proyek dengan total ${totalPhotos} foto.`);
     render();
 
   } catch(e) {
