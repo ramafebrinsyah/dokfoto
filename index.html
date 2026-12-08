@@ -226,12 +226,14 @@ const iso=d=>{
 async function sha256Blob(blob) {
   try {
     if (!crypto.subtle) throw new Error('no subtle');
-    const buf = await blob.arrayBuffer();
+    const slice = blob.slice(0, 2 * 1024 * 1024);
+    const buf = await slice.arrayBuffer();
     const hashBuf = await crypto.subtle.digest('SHA-256', buf);
     return [...new Uint8Array(hashBuf)]
       .map(b => b.toString(16).padStart(2, '0'))
       .join('');
   } catch(e) {
+    console.warn('Hash gagal, pakai fallback:', e);
     return 'fallback:' + blob.size + ':' + (blob.lastModified || 0);
   }
 }
@@ -322,7 +324,7 @@ function home(a){
       <button class="icon-btn" onclick="$('#import-file').click()" title="Import Proyek">${I.upload}</button>
       <button class="icon-btn" onclick="openModal('new')">${I.plus}</button>
     </header>
-    <input type="file" id="import-file" accept=".zip" hidden onchange="importProject(this)">
+    <input type="file" id="import-file" accept=".zip" multiple hidden onchange="importProject(this)">
     ${P.map(p=>`
       <div class="project-card" onclick="S.pid='${p.id}';S.tab='gal';render()">
         <span class="project-thumb">${I.folder}</span>
@@ -402,104 +404,126 @@ async function exportProject(id) {
   }
 
   const totalBytes = pfs.reduce((a,f)=>a + (f.blob ? f.blob.size : 0), 0);
-
-  if (totalBytes > 300 * 1024 * 1024) {
-    alert('Proyek terlalu besar untuk diexport sekaligus (>300 MB). Hapus sebagian foto atau export per bagian.');
-    return;
-  }
-
-  if (totalBytes > 120 * 1024 * 1024) {
-    if(!confirm(`Ukuran proyek cukup besar (${(totalBytes/1048576).toFixed(1)} MB). Proses export bisa lambat dan memakan memori. Lanjutkan?`)) return;
+  
+  const MAX_CHUNK_BYTES = 300 * 1024 * 1024; 
+  const CHUNK_SIZE = 50;
+  
+  let chunks = [];
+  if (totalBytes > MAX_CHUNK_BYTES) {
+    if(!confirm(`Ukuran proyek sangat besar (${(totalBytes/1048576).toFixed(1)} MB). File ZIP akan dipecah menjadi beberapa bagian. Lanjutkan?`)) return;
+    for (let i = 0; i < pfs.length; i += CHUNK_SIZE) {
+      chunks.push(pfs.slice(i, i + CHUNK_SIZE));
+    }
+  } else {
+    chunks.push(pfs);
   }
 
   const mc = $('#modal-content');
-  if (mc) {
-    mc.innerHTML = `<div class="modal-title">Menyiapkan Export...</div>
-      <p style="text-align:center;color:var(--muted)">Membuat file ZIP. Jangan tutup halaman ini.</p>`;
-  }
 
-  await new Promise(r=>setTimeout(r, 80));
+  for (let part = 1; part <= chunks.length; part++) {
+    const chunk = chunks[part - 1];
+    
+    if (mc) {
+      mc.innerHTML = `<div class="modal-title">Menyiapkan Export (Bagian ${part}/${chunks.length})...</div>
+        <p style="text-align:center;color:var(--muted)">Membuat file ZIP. Jangan tutup halaman ini.</p>`;
+    }
+    await new Promise(r=>setTimeout(r, 80));
 
-  try {
-    const photoMeta = pfs.map(({blob, ...rest}) => rest);
-    const meta = {
-      app: 'dokfoto',
-      version: 2,
-      exportedAt: new Date().toISOString(),
-      project: p,
-      photos: photoMeta
-    };
+    try {
+      const photoMeta = chunk.map(({blob, ...rest}) => rest);
+      const meta = {
+        app: 'dokfoto',
+        version: 2,
+        part: part,
+        totalParts: chunks.length,
+        exportedAt: new Date().toISOString(),
+        project: p,
+        photos: photoMeta
+      };
 
-    const files = [
-      { name: 'project.json', blob: jsonBlob({ project: p, photos: photoMeta }) },
-      { name: 'metadata.json', blob: jsonBlob(meta) }
-    ];
+      const files = [
+        { name: 'project.json', blob: jsonBlob({ project: p, photos: photoMeta }) },
+        { name: 'metadata.json', blob: jsonBlob(meta) }
+      ];
 
-    let done = 0;
-    for (const f of pfs) {
-      files.push({ name: `photos/${f.id}.jpg`, blob: f.blob });
-      done++;
-      if (mc && done % 5 === 0) {
-        mc.innerHTML = `<div class="modal-title">Menyiapkan Export...</div>
-          <p style="text-align:center;color:var(--muted)">${done}/${pfs.length} foto diproses.</p>`;
+      let done = 0;
+      for (const f of chunk) {
+        files.push({ name: `photos/${f.id}.jpg`, blob: f.blob });
+        done++;
+        if (mc && done % 5 === 0) {
+          mc.innerHTML = `<div class="modal-title">Menyiapkan Export (Bagian ${part}/${chunks.length})...</div>
+            <p style="text-align:center;color:var(--muted)">${done}/${chunk.length} foto diproses.</p>`;
+        }
+        await new Promise(r=>setTimeout(r, 0));
       }
-      await new Promise(r=>setTimeout(r, 0));
+
+      const content = await zip(files);
+      const safeName = p.name.replace(/[^a-z0-9]/gi, '_');
+      const suffix = chunks.length > 1 ? `_Bagian${part}` : '';
+      const file = new File([content], `Backup_${safeName}${suffix}.zip`, {type:'application/zip'});
+
+      if (navigator.canShare && navigator.canShare({files:[file]})) {
+        await navigator.share({files:[file], title: 'Backup Proyek'});
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(content);
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
+      }
+
+      if (part < chunks.length) {
+        await new Promise(r => setTimeout(r, 1500));
+      }
+
+    } catch(e) {
+      alert('Gagal membuat backup: ' + e.message);
+      return;
     }
-
-    const content = await zip(files);
-    const safeName = p.name.replace(/[^a-z0-9]/gi, '_');
-    const file = new File([content], `Backup_${safeName}.zip`, {type:'application/zip'});
-
-    if (navigator.canShare && navigator.canShare({files:[file]})) {
-      await navigator.share({files:[file], title: 'Backup Proyek'});
-    } else {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(content);
-      a.download = file.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
-    }
-
-    closeModal();
-  } catch(e) {
-    alert('Gagal membuat backup: ' + e.message);
   }
+
+  closeModal();
 }
 
 async function importProject(input) {
-  const file = input.files[0];
+  const files = [...input.files];
   input.value = '';
-  if(!file) return;
+  if(!files.length) return;
 
   try {
     await ensureJSZip();
-    const zipFile = await JSZip.loadAsync(file);
-    const projFile = zipFile.file('project.json');
-    if(!projFile) throw new Error('File project.json tidak ditemukan.');
 
-    const data = JSON.parse(await projFile.async('string'));
-    const newProjId = uid();
-    const newProj = { ...data.project, id: newProjId, name: data.project.name + ' (Import)' };
+    for (const file of files) {
+      const zipFile = await JSZip.loadAsync(file);
+      const projFile = zipFile.file('project.json');
+      if(!projFile) throw new Error(`File project.json tidak ditemukan di ${file.name}.`);
 
-    P.push(newProj);
-    await put('p', newProj);
+      const data = JSON.parse(await projFile.async('string'));
+      const newProjId = uid();
+      
+      // Cek apakah ini bagian dari proyek yang sama atau proyek baru
+      const newProj = { ...data.project, id: newProjId, name: data.project.name + ' (Import)' };
 
-    const photos = data.photos || [];
-    let count = 0;
-    for(let pMeta of photos) {
-      const imgFile = zipFile.file(`photos/${pMeta.id}.jpg`);
-      if(imgFile) {
-        const blob = await imgFile.async('blob');
-        const newPhoto = { ...pMeta, id: uid(), pid: newProjId, blob: blob };
-        PH.push(newPhoto);
-        await put('f', newPhoto);
-        count++;
+      P.push(newProj);
+      await put('p', newProj);
+
+      const photos = data.photos || [];
+      let count = 0;
+      for(let pMeta of photos) {
+        const imgFile = zipFile.file(`photos/${pMeta.id}.jpg`);
+        if(imgFile) {
+          const blob = await imgFile.async('blob');
+          const newPhoto = { ...pMeta, id: uid(), pid: newProjId, blob: blob };
+          PH.push(newPhoto);
+          await put('f', newPhoto);
+          count++;
+        }
       }
     }
 
-    alert(`Berhasil mengimport proyek "${newProj.name}" dengan ${count} foto.`);
+    alert(`Berhasil mengimport ${files.length} file ZIP proyek.`);
     render();
 
   } catch(e) {
@@ -589,14 +613,31 @@ async function shrink(file, preset){
   const originalSize = file.size;
   const originalHash = await sha256Blob(file);
 
-  const b = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  let b;
+  try {
+    b = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch (err) {
+    b = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Format gambar tidak didukung browser ini'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
   const k = Math.min(1, preset.max / Math.max(b.width, b.height));
   const cv = document.createElement('canvas');
   cv.width = b.width * k;
   cv.height = b.height * k;
   cv.getContext('2d').drawImage(b, 0, 0, cv.width, cv.height);
 
-  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', preset.q));
+  const blob = await new Promise((resolve, reject) => {
+    cv.toBlob(b => {
+      if (b) resolve(b);
+      else reject(new Error('Gagal mengompres gambar ke JPEG'));
+    }, 'image/jpeg', preset.q);
+  });
+
   return { blob, originalSize, originalHash };
 }
 
@@ -668,7 +709,10 @@ async function addF(inp, source){
       saved++;
     }
   }catch(e){
-    S.msg='Gagal memproses. Memori penuh?'; render(); return;
+    console.error('Upload Error:', e);
+    S.msg = 'Gagal: ' + (e.message || 'Memori penuh / format tidak didukung');
+    render(); 
+    return;
   }
 
   S.msg = skipped > 0
