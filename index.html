@@ -1193,7 +1193,6 @@ async function doZip(part){
   const projName = cl(proj().name);
   const dateStr = iso(new Date());
 
-  const cn={};
   const files = [];
 
   let done = 0;
@@ -1201,9 +1200,12 @@ async function doZip(part){
     const blob = await exportBlobFor(f, expQ);
     const jb=cl(f.job);
     const dir = exp==='job' ? jb : exp==='date' ? f.date : jb+'/'+f.date;
-    cn[dir]=(cn[dir]||0)+1;
+    
+    // Nama file menggunakan ID unik dari foto
+    const fileName = dir + '/foto_' + f.id + '.jpg';
+
     files.push({
-      name: dir+'/'+(exp==='date'?f.date:jb)+'_'+String(cn[dir]).padStart(2,'0')+'.jpg',
+      name: fileName,
       blob
     });
     done++;
