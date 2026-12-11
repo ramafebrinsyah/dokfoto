@@ -1093,19 +1093,6 @@ function ex(c){
   S.exp = exp;
   const eq = EXPORT_QUALITY[S.expQ] || EXPORT_QUALITY.original;
 
-  let buttonsHtml = '';
-  if(totalFoto > 0) {
-    if(totalFoto <= 50) {
-      buttonsHtml = `<button class="btn primary" onclick="doZip(1)" style="margin-bottom:10px">Download Semua (${totalFoto} Foto)</button>`;
-    } else {
-      for(let i=1; i<=chunks; i++) {
-        const start = (i-1)*50 + 1;
-        const end = Math.min(i*50, totalFoto);
-        buttonsHtml += `<button class="btn primary" onclick="doZip(${i})" style="margin-bottom:10px">Download Bagian ${i} (Foto ${start}-${end})</button>`;
-      }
-    }
-  }
-
   c.innerHTML=`
     <h2 style="font-size:18px;font-weight:800;margin:0 20px 16px">Ekspor Lokal (ZIP)</h2>
 
@@ -1118,7 +1105,6 @@ function ex(c){
           </button>
         `).join('')}
       </div>
-      <p style="font-size:11px;color:var(--muted);text-align:center">${eq.desc}</p>
     </div>
 
     <div class="segmented" style="flex-direction:column">
@@ -1135,16 +1121,25 @@ function ex(c){
 
       <label class="field-label" style="margin-top:8px">Rentang Tanggal (Opsional)</label>
       <div style="display:flex;gap:10px">
-        <input type="date" id="xd1" style="flex:1">
-        <input type="date" id="xd2" style="flex:1">
+        <input type="date" id="xd1" style="flex:1" title="Dari tanggal">
+        <input type="date" id="xd2" style="flex:1" title="Sampai tanggal">
       </div>
       <p style="font-size:11px;color:var(--muted)">Kosongkan jika ingin mengekspor semua tanggal.</p>
     </div>
 
     <div class="card stack">
-      ${buttonsHtml}
+      <label class="field-label">Pilih Bagian Download</label>
+      <select id="xpart" style="margin-bottom:10px">
+        ${totalFoto > 0 ? Array.from({length: chunks}, (_, i) => {
+          const part = i + 1;
+          const start = i * 50 + 1;
+          const end = Math.min(part * 50, totalFoto);
+          return `<option value="${part}">Bagian ${part} (Foto ${start}-${end})</option>`;
+        }).join('') : '<option value="1">Belum ada foto</option>'}
+      </select>
+      
+      <button class="btn primary" onclick="doZip()" ${totalFoto === 0 ? 'disabled' : ''}>Download ZIP Terpilih</button>
       <p style="text-align:center;font-size:13px;color:var(--muted);margin-top:10px;font-weight:500" id="xs">Pilih bagian yang ingin didownload.</p>
-      <p style="text-align:center;font-size:11px;color:var(--danger);margin-top:4px">*Karena keterbatasan iOS, foto dibagi maksimal 50 per ZIP. Silakan download satu per satu.</p>
     </div>
   `;
 }
@@ -1195,7 +1190,8 @@ async function exportBlobFor(f, mode){
   return await recompressBlob(f.blob, preset);
 }
 
-async function doZip(part){
+async function doZip(){
+  const part = parseInt($('#xpart').value, 10);
   const j=$('#xj').value;
   const d1=$('#xd1').value;
   const d2=$('#xd2').value;
@@ -1220,6 +1216,9 @@ async function doZip(part){
 
   if(!chunk.length) { xs.textContent = 'Bagian ini kosong.'; return; }
 
+  const btn = $('.btn.primary');
+  if (btn) btn.disabled = true;
+  
   xs.textContent = `Memproses Bagian ${part}...`;
 
   const cl=s=>(s||'Tanpa Kategori').replace(/[\\/:*?"<>|]/g,'_');
@@ -1233,14 +1232,9 @@ async function doZip(part){
     const blob = await exportBlobFor(f, expQ);
     const jb=cl(f.job);
     const dir = exp==='job' ? jb : exp==='date' ? f.date : jb+'/'+f.date;
-    
-    // Nama file menggunakan ID unik dari foto
     const fileName = dir + '/foto_' + f.id + '.jpg';
 
-    files.push({
-      name: fileName,
-      blob
-    });
+    files.push({ name: fileName, blob });
     done++;
     if (done % 5 === 0) xs.textContent = `Memproses ${done}/${chunk.length}...`;
     await new Promise(r=>setTimeout(r, 0));
@@ -1277,6 +1271,8 @@ async function doZip(part){
 
   } catch(err) {
     xs.textContent = 'Gagal menyimpan. Pastikan memori HP cukup.';
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
